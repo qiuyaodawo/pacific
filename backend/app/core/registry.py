@@ -1,11 +1,7 @@
 from __future__ import annotations
 
-from typing import Generic, TypeVar
 
-T = TypeVar("T")
-
-
-class PluginRegistry(Generic[T]):
+class PluginRegistry[T]:
     """Generic registry for pluggable Retrievers, Runtimes, ASRs, and Exporters."""
 
     def __init__(self) -> None:

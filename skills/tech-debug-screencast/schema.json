@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TechDebugScreencastArtifact",
+  "type": "object",
+  "required": ["title", "environment", "summary", "steps", "root_cause", "fix_recommendations"],
+  "properties": {
+    "title": { "type": "string", "minLength": 1 },
+    "environment": { "type": "string" },
+    "summary": { "type": "string", "minLength": 1 },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step_number", "timestamp_ms", "action", "observed_output"],
+        "properties": {
+          "step_number": { "type": "integer", "minimum": 1 },
+          "timestamp_ms": { "type": "integer", "minimum": 0 },
+          "action": { "type": "string" },
+          "observed_output": { "type": "string" },
+          "visual_evidence": { "type": "string" }
+        }
+      }
+    },
+    "root_cause": { "type": "string", "minLength": 1 },
+    "fix_recommendations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "description", "priority"],
+        "properties": {
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "priority": { "type": "string", "enum": ["high", "medium", "low"] }
+        }
+      }
+    },
+    "code_snippets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["language", "code", "timestamp_ms"],
+        "properties": {
+          "language": { "type": "string" },
+          "code": { "type": "string" },
+          "timestamp_ms": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

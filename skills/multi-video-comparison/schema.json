@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MultiVideoComparisonArtifact",
+  "type": "object",
+  "required": ["title", "summary", "videos", "dimensions", "matrix", "recommendation"],
+  "properties": {
+    "title": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 1 },
+    "videos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["media_id", "title"],
+        "properties": {
+          "media_id": { "type": "string" },
+          "title": { "type": "string" },
+          "duration_ms": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["criterion", "description"],
+        "properties": {
+          "criterion": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "matrix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["criterion", "cells"],
+        "properties": {
+          "criterion": { "type": "string" },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["media_id", "value", "score", "citation_ms"],
+              "properties": {
+                "media_id": { "type": "string" },
+                "value": { "type": "string" },
+                "score": { "type": "number", "minimum": 0, "maximum": 10 },
+                "citation_ms": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "recommendation": { "type": "string", "minLength": 1 }
+  }
+}

@@ -13,7 +13,6 @@ from app.domain.models import (
     RetrievalQuery,
     RuntimeRequest,
     SemanticChapter,
-    SkillDefinition,
     TranscriptSegment,
     UnifiedAgentEvent,
     VisualObservation,

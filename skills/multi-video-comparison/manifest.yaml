@@ -1,0 +1,26 @@
+id: multi-video-comparison
+name: Multi-Video Comparison Matrix
+version: "1.0.0"
+description: Compares multiple videos in a workspace across consistent evaluation criteria and generates a grounded comparison matrix with citations.
+scope: workspace
+default_track: deep_skill_graph
+vision_mode: on_demand
+allowed_tools:
+  - workspace_list_media
+  - timeline_get_chapters
+  - timeline_search
+  - timeline_read_transcript
+  - vision_list_keyframes
+  - vision_inspect_frames
+  - skill_load
+  - artifact_write_or_patch
+  - claim_verify_deterministic
+artifact_renderer: comparison_matrix
+critic_checklist:
+  - Matrix must include at least two videos from the workspace when available.
+  - Every cell value and score must be backed by a timestamped citation in that video.
+  - Comparison criteria must be applied uniformly across all compared videos.
+exporters:
+  - markdown_with_frames
+  - obsidian_note
+  - json_export
