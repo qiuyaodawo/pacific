@@ -46,13 +46,22 @@ from app.skills.registry import SkillRegistry
 def _build_model_provider(settings: Settings) -> ModelProvider:
     if settings.pacific_model_provider == "demo":
         return DemoModelProvider(embedding_dim=settings.pacific_embedding_dim)
-    return GoogleGenAIModelProvider(settings=settings)
+    return GoogleGenAIModelProvider(
+        api_key=settings.gemini_api_key,
+        llm_model=settings.pacific_llm_model,
+        vlm_model=settings.pacific_vlm_model,
+        embedding_model=settings.pacific_embedding_model,
+        embedding_dim=settings.pacific_embedding_dim,
+    )
 
 
 def _build_asr_provider(settings: Settings) -> ASRProvider:
     if settings.pacific_asr_provider == "demo":
         return DemoASRProvider()
-    return GoogleGenAIASRProvider(settings=settings)
+    return GoogleGenAIASRProvider(
+        api_key=settings.gemini_api_key,
+        model=settings.pacific_asr_model,
+    )
 
 
 def create_app(settings: Settings | None = None, start_worker: bool = True) -> FastAPI:

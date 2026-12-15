@@ -12,6 +12,7 @@ from app.domain.models import TranscriptSegment
 from app.providers.asr._probe import probe_duration_ms
 
 MAX_CHUNK_MS = 12 * 60 * 1000  # 12 minutes
+_AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".flac"}
 
 
 class GoogleGenAIASRError(RuntimeError):
@@ -34,6 +35,44 @@ def _is_fatal_api_error(exc: Exception) -> bool:
     )
 
 
+def _parse_offset_ms(raw: Any, default: int = 0) -> int:
+    if raw is None:
+        return default
+    if isinstance(raw, (int, float)):
+        return int(round(float(raw)))
+    s = str(raw).strip()
+    if s.endswith("s"):
+        try:
+            return int(round(float(s[:-1]) * 1000))
+        except ValueError:
+            return default
+    try:
+        return int(round(float(s)))
+    except ValueError:
+        return default
+
+
+def _is_cjk_char(ch: str) -> bool:
+    code = ord(ch)
+    return (0x4E00 <= code <= 0x9FFF) or (0x3400 <= code <= 0x4DBF) or (0x3000 <= code <= 0x303F)
+
+
+def _join_tokens(tokens: list[str]) -> str:
+    if not tokens:
+        return ""
+    out: list[str] = [tokens[0]]
+    for tok in tokens[1:]:
+        prev = out[-1]
+        if not prev or not tok:
+            out.append(tok)
+            continue
+        if tok[0] in ",.!?;:，。！？；：、" or _is_cjk_char(prev[-1]) or _is_cjk_char(tok[0]):
+            out.append(tok)
+        else:
+            out.append(" " + tok)
+    return "".join(out).strip()
+
+
 def _extract_segments_from_interaction(
     resp: Any,
     media_id: UUID,
@@ -42,12 +81,65 @@ def _extract_segments_from_interaction(
     """Parse interaction response into TranscriptSegments shifted by offset_ms."""
     segments: list[TranscriptSegment] = []
 
+    # Primary live schema: resp.steps[].content[].annotations[] with type == "word_info"
+    steps = getattr(resp, "steps", None) or []
+    word_items: list[tuple[str, int, int]] = []
+    for step in steps:
+        for content in getattr(step, "content", None) or []:
+            for ann in getattr(content, "annotations", None) or []:
+                if getattr(ann, "type", None) == "word_info":
+                    text = str(getattr(ann, "text", "") or "").strip()
+                    if not text:
+                        continue
+                    w_start = _parse_offset_ms(getattr(ann, "start_offset", None), 0)
+                    w_end = _parse_offset_ms(getattr(ann, "end_offset", None), w_start)
+                    word_items.append((text, w_start, max(w_start, w_end)))
+
+    if word_items:
+        bucket: list[str] = []
+        bucket_start: int | None = None
+        bucket_end = 0
+        for text, w_start, w_end in word_items:
+            if bucket_start is None:
+                bucket_start = w_start
+            bucket.append(text)
+            bucket_end = max(bucket_end, w_end)
+            ends_sentence = text[-1] in "。！？.!?"
+            if ends_sentence or len(bucket) >= 50 or (bucket_end - bucket_start) >= 10000:
+                joined = _join_tokens(bucket)
+                if joined:
+                    segments.append(
+                        TranscriptSegment(
+                            media_id=media_id,
+                            start_ms=offset_ms + bucket_start,
+                            end_ms=offset_ms + max(bucket_start, bucket_end),
+                            content=joined,
+                        )
+                    )
+                bucket = []
+                bucket_start = None
+                bucket_end = 0
+        if bucket and bucket_start is not None:
+            joined = _join_tokens(bucket)
+            if joined:
+                segments.append(
+                    TranscriptSegment(
+                        media_id=media_id,
+                        start_ms=offset_ms + bucket_start,
+                        end_ms=offset_ms + max(bucket_start, bucket_end),
+                        content=joined,
+                    )
+                )
+        if segments:
+            return segments
+
+    # Secondary schema: resp.outputs[].words[] or resp.outputs[].text
     outputs = getattr(resp, "outputs", None) or []
     for out in outputs:
         words = getattr(out, "words", None) or []
         if words:
-            bucket: list[str] = []
-            bucket_start: int | None = None
+            bucket = []
+            bucket_start = None
             bucket_end = 0
             for w in words:
                 text = str(getattr(w, "word", "") or getattr(w, "text", "")).strip()
@@ -65,7 +157,7 @@ def _extract_segments_from_interaction(
                             media_id=media_id,
                             start_ms=offset_ms + bucket_start,
                             end_ms=offset_ms + max(bucket_start, bucket_end),
-                            content=" ".join(bucket),
+                            content=_join_tokens(bucket),
                         )
                     )
                     bucket = []
@@ -77,7 +169,7 @@ def _extract_segments_from_interaction(
                         media_id=media_id,
                         start_ms=offset_ms + bucket_start,
                         end_ms=offset_ms + max(bucket_start, bucket_end),
-                        content=" ".join(bucket),
+                        content=_join_tokens(bucket),
                     )
                 )
             continue
@@ -96,7 +188,7 @@ def _extract_segments_from_interaction(
                 )
 
     if not segments:
-        raw_text = getattr(resp, "text", None)
+        raw_text = getattr(resp, "output_text", None) or getattr(resp, "text", None)
         if raw_text:
             cleaned = " ".join(str(raw_text).split()).strip()
             if cleaned:
@@ -112,7 +204,7 @@ def _extract_segments_from_interaction(
 
 
 class GoogleGenAIASRProvider:
-    """ASRProvider backed by Google GenAI `gemini-transcribe-1` with >12min FFmpeg chunking."""
+    """ASRProvider backed by Google GenAI `gemini-transcribe-1` with FFmpeg audio extraction & chunking."""
 
     id: str = "google_genai"
 
@@ -140,7 +232,7 @@ class GoogleGenAIASRProvider:
         duration_ms: int,
         tmp_dir: Path,
     ) -> list[tuple[int, Path]]:
-        if duration_ms <= self._chunk_ms:
+        if duration_ms <= self._chunk_ms and audio_path.suffix.lower() in _AUDIO_EXTS:
             return [(0, audio_path)]
 
         chunks: list[tuple[int, Path]] = []
