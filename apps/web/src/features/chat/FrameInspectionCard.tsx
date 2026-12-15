@@ -1,6 +1,6 @@
 import { Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatMs } from "@/lib/utils";
+import { formatMs, resolveApiUrl } from "@/lib/utils";
 import type { FrameInspectedPayload } from "@/types/pacific";
 
 export interface FrameInspectionCardProps {
@@ -38,7 +38,7 @@ export function FrameInspectionCard({ inspection, onSeek }: FrameInspectionCardP
               title={`Seek to ${formatMs(frame.timestamp_ms)}`}
             >
               <img
-                src={frame.url}
+                src={resolveApiUrl(frame.url)}
                 alt={`Inspected frame at ${formatMs(frame.timestamp_ms)}`}
                 className="w-28 h-16 object-cover bg-[#18181B]"
               />

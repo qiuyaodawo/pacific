@@ -37,9 +37,26 @@ export function parseTimestampToMs(raw: string): number {
   return 0;
 }
 
+export function apiOrigin(): string {
+  if (typeof window !== "undefined" && window.location.protocol === "mygo:") {
+    return "http://127.0.0.1:8000";
+  }
+  return "";
+}
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${apiOrigin()}${normalized}`;
+}
+
 export function keyframeUrl(mediaId: string, thumbPath: string): string {
   const normalized = thumbPath.replace(/\\/g, "/");
   const segments = normalized.split("/");
   const filename = segments[segments.length - 1] || normalized;
-  return `/api/media/${encodeURIComponent(mediaId)}/keyframes/${encodeURIComponent(filename)}`;
+  return resolveApiUrl(
+    `/api/media/${encodeURIComponent(mediaId)}/keyframes/${encodeURIComponent(filename)}`,
+  );
 }

@@ -13,6 +13,24 @@
 
 ## 快速开始
 
+### 一键启动脚本（推荐）
+
+仓库根目录提供了完整拉起数据库、后端与前端/桌面的脚本（退出时自动清理子进程）：
+
+```powershell
+# 1. 启动 Web 工作台（默认：Docker PostgreSQL 17 + Google AI Studio）
+.\start-web.cmd
+
+#    可选：零 Docker SQLite 模式 / Demo 离线模式 / 不自动打开浏览器
+.\scripts\start-web.ps1 -DbMode sqlite -Provider demo -NoBrowser
+
+# 2. 启动 MyGo 原生桌面端（热重载开发模式）
+.\start-desktop.cmd
+
+#    打包并运行独立桌面可执行文件（或加 -BuildOnly 仅打包）
+.\scripts\start-desktop.ps1 -Mode build
+```
+
 ### 1. 环境与密钥配置
 
 ```bash

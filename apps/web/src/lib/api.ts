@@ -1,3 +1,4 @@
+import { apiOrigin } from "@/lib/utils";
 import type {
   ArtifactRecord,
   ChatSession,
@@ -19,7 +20,7 @@ import type {
   WorkspaceDetail,
 } from "@/types/pacific";
 
-const API_BASE = "/api";
+const API_BASE = `${apiOrigin()}/api`;
 
 export class ApiError extends Error {
   status: number;
