@@ -38,6 +38,8 @@ async def test_postgres17_pgvector_hybrid_and_job_queue() -> None:
         pytest.skip("PostgreSQL 17 is not reachable at 127.0.0.1:5432")
 
     engine, session_factory = create_engine_and_session(PG_URL)
+    ws_id = None
+    job_id = None
     try:
         repo = SQLAlchemyTimelineRepository(session_factory)
         model = DemoModelProvider(embedding_dim=768)
@@ -46,6 +48,7 @@ async def test_postgres17_pgvector_hybrid_and_job_queue() -> None:
         queue = PGJobQueue(session_factory)
 
         ws = await repo.create_workspace(name=f"pg17-test-{uuid4().hex[:6]}")
+        ws_id = ws.id
         m1 = await repo.create_media_asset(
             MediaAsset(
                 workspace_id=ws.id,
@@ -94,9 +97,22 @@ async def test_postgres17_pgvector_hybrid_and_job_queue() -> None:
             payload={"media_id": str(m1.id)},
         )
         assert job.id is not None
+        job_id = job.id
         claimed = await queue.claim_next()
         assert claimed is not None
         completed = await queue.complete(claimed.id or 0)
         assert completed is not None and completed.status == "completed"
     finally:
+        async with session_factory() as session:
+            if job_id is not None:
+                await session.execute(
+                    text("DELETE FROM background_jobs WHERE id = :job_id"),
+                    {"job_id": job_id},
+                )
+            if ws_id is not None:
+                await session.execute(
+                    text("DELETE FROM workspaces WHERE id = :ws_id"),
+                    {"ws_id": ws_id},
+                )
+            await session.commit()
         await engine.dispose()
