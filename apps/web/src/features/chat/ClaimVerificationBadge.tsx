@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/lib/i18n";
 import type { ClaimVerifiedPayload } from "@/types/pacific";
 
 export function ClaimVerificationBadge({ report }: { report: ClaimVerifiedPayload }) {
+  const { t } = useI18n();
   const [showIssues, setShowIssues] = useState(false);
 
   return (
@@ -16,7 +18,7 @@ export function ClaimVerificationBadge({ report }: { report: ClaimVerifiedPayloa
             <AlertTriangle className="w-3 h-3" />
           )}
           <span className="tabular-nums">
-            Claims verified: {report.verified_claims}/{report.total_claims}
+            {t("chat.claims.verified")} {report.verified_claims}/{report.total_claims}
           </span>
         </Badge>
 
@@ -24,15 +26,17 @@ export function ClaimVerificationBadge({ report }: { report: ClaimVerifiedPayloa
           <button
             type="button"
             onClick={() => setShowIssues((prev) => !prev)}
-            className="text-xs text-[#B45309] hover:underline cursor-pointer"
+            className="text-xs text-warning hover:underline cursor-pointer"
           >
-            {showIssues ? "Hide issues" : `View ${report.issues.length} issue(s)`}
+            {showIssues
+              ? t("chat.claims.hideIssues")
+              : `${t("chat.claims.viewIssues")} (${report.issues.length})`}
           </button>
         ) : null}
       </div>
 
       {showIssues && report.issues.length > 0 ? (
-        <ul className="text-xs text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded-md p-2.5 space-y-1 list-disc list-inside">
+        <ul className="text-xs text-warning bg-warning-tint border border-warning-border rounded-md p-2.5 space-y-1 list-disc list-inside">
           {report.issues.map((issue, idx) => (
             <li key={idx}>{issue}</li>
           ))}

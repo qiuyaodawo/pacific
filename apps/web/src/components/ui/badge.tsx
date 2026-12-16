@@ -8,11 +8,11 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  default: "bg-[#F4F4F5] text-[#71717A] border-[#E4E4E7]",
-  teal: "bg-[#F0FDFA] text-[#0F766E] border-[#CCFBF1]",
-  verified: "bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]",
-  warning: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
-  error: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+  default: "bg-panel text-muted border-border",
+  teal: "bg-accent-tint text-accent border-accent-border",
+  verified: "bg-verified-tint text-verified border-verified-border",
+  warning: "bg-warning-tint text-warning border-warning-border",
+  error: "bg-error-tint text-error border-error-border",
 };
 
 export function Badge({ className, variant = "default", ...props }: BadgeProps) {

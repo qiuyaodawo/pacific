@@ -28,7 +28,7 @@ export function TabsList({ children, className }: { children: ReactNode; classNa
     <div
       role="tablist"
       className={cn(
-        "inline-flex items-center p-0.5 bg-[#F4F4F5] border border-[#E4E4E7] rounded-lg gap-0.5",
+        "inline-flex items-center p-0.5 bg-panel border border-border rounded-lg gap-0.5",
         className,
       )}
     >
@@ -60,8 +60,8 @@ export function TabsTrigger({
       className={cn(
         "px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap",
         active
-          ? "bg-[#FFFFFF] text-[#18181B] border border-[#E4E4E7]"
-          : "text-[#71717A] hover:text-[#18181B] border border-transparent",
+          ? "bg-surface text-ink border border-border"
+          : "text-muted hover:text-ink border border-transparent",
         className,
       )}
     >

@@ -16,6 +16,19 @@ A calm, high-clarity research studio workbench for multi-modal video analysis. B
   - Warning (`#B45309`, tint `#FFFBEB`)
   - Error (`#B91C1C`, tint `#FEF2F2`)
 
+### Dark Mode Palette (`.dark`)
+- **Canvas** (`#0F1115`) — Deep charcoal slate background (never pure `#000000`)
+- **Pure Surface** (`#16191F`) — Panels, cards, and artifact reading surface
+- **Subtle Panel** (`#1E222A`) — Secondary toolbars, filmstrip tracks, and inactive pills
+- **Primary Text** (`#F4F4F5`) — High-clarity off-white primary text
+- **Muted Slate** (`#9CA3AF`) — Secondary labels and metadata
+- **Hairline Border** (`#272C35`) — Crisp 1px dark structural dividers
+- **Pacific Teal** (`#14B8A6`) — Luminous flat accent (hover `#0D9488`, tint `#0F2926`, on-accent `#042F2E`)
+- **Semantic Status (Dark)**:
+  - Verified (`#22C55E`, tint `#052E16`)
+  - Warning (`#F59E0B`, tint `#451A03`)
+  - Error (`#EF4444`, tint `#450A0A`)
+
 ## 3. Typography Rules
 - **Sans**: `Plus Jakarta Sans`, `Geist`, system-ui, sans-serif — Clean geometric clarity (`Inter` is BANNED)
 - **Mono**: `JetBrains Mono`, `Geist Mono`, ui-monospace, monospace — All timestamps (`[mm:ss]`), durations, and numeric counts (`tabular-nums`)

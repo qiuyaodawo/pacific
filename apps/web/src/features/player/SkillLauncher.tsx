@@ -1,6 +1,7 @@
-import { Play, RefreshCw, Sparkles } from "lucide-react";
+import { Play, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { SkillManifest } from "@/types/pacific";
 
@@ -19,29 +20,32 @@ export function SkillLauncher({
   onReloadSkills,
   disabled = false,
 }: SkillLauncherProps) {
+  const { t } = useI18n();
+
   return (
-    <div className="p-3 space-y-2">
+    <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-[#71717A] flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Skills ({skills.length})</span>
+        <span className="text-xs font-medium text-muted">
+          {t("skills.heading")} ({skills.length})
         </span>
         <Button
           variant="ghost"
           size="sm"
           onClick={onReloadSkills}
           disabled={disabled}
-          title="Reload skills"
-          className="px-1.5"
+          title={t("skills.reloadTitle")}
+          className="px-1.5 h-6"
         >
-          <RefreshCw className="w-3.5 h-3.5 text-[#71717A]" />
+          <RefreshCw className="w-3.5 h-3.5 text-muted" />
         </Button>
       </div>
 
       {skills.length === 0 ? (
-        <p className="text-xs text-[#71717A]">No skills loaded.</p>
+        <div className="py-6 px-3 rounded-lg bg-canvas border border-border text-center">
+          <p className="text-xs text-muted">{t("skills.empty")}</p>
+        </div>
       ) : (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="space-y-2">
           {skills.map((skill) => {
             const active = skill.id === activeSkillId;
             return (
@@ -50,26 +54,42 @@ export function SkillLauncher({
                 type="button"
                 disabled={disabled}
                 onClick={() => onRunSkill(skill)}
-                title={skill.description}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer",
+                  "w-full text-left p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1",
                   "disabled:opacity-50 disabled:cursor-not-allowed",
                   active
-                    ? "bg-[#0F766E] text-white border-[#0F766E]"
-                    : "bg-[#FFFFFF] text-[#18181B] border-[#E4E4E7] hover:bg-[#F4F4F5]",
+                    ? "bg-accent-tint border-accent/40"
+                    : "bg-surface border-border hover:bg-panel",
                 )}
               >
-                <Play className="w-3 h-3 shrink-0" />
-                <span>{skill.name}</span>
-                <Badge
-                  variant={active ? "default" : "default"}
-                  className={cn(
-                    "px-1 py-0 text-[10px]",
-                    active ? "bg-white/20 text-white border-transparent" : "",
-                  )}
-                >
-                  {skill.artifact_renderer}
-                </Badge>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Play
+                      className={cn(
+                        "w-3 h-3 shrink-0",
+                        active ? "text-accent" : "text-muted",
+                      )}
+                    />
+                    <span
+                      className={cn(
+                        "text-[13px] truncate",
+                        active
+                          ? "font-semibold text-accent"
+                          : "font-medium text-ink",
+                      )}
+                    >
+                      {skill.name}
+                    </span>
+                  </div>
+                  <Badge variant={active ? "teal" : "default"} className="shrink-0">
+                    {skill.artifact_renderer}
+                  </Badge>
+                </div>
+                {skill.description ? (
+                  <p className="text-xs text-muted line-clamp-2 leading-relaxed">
+                    {skill.description}
+                  </p>
+                ) : null}
               </button>
             );
           })}

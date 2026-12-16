@@ -43,7 +43,7 @@ export function CitationText({ text, onSeek, defaultMediaId }: CitationTextProps
             key={idx}
             type="button"
             onClick={() => onSeek(part.ms, part.mediaId)}
-            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-sm bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] hover:bg-[#CCFBF1]/60 font-mono text-xs tabular-nums cursor-pointer align-baseline"
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-sm bg-accent-tint text-accent border border-accent-border hover:bg-accent-border/60 font-mono text-xs tabular-nums cursor-pointer align-baseline"
             title={`Jump to ${part.label}`}
           >
             {part.label}

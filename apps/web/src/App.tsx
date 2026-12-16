@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TopBar } from "@/components/TopBar";
+import { TopBar, type AppView } from "@/components/TopBar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CanvasPane } from "@/features/canvas/CanvasPane";
 import { ChatPane, type LiveTurnState } from "@/features/chat/ChatPane";
 import { PlayerPane } from "@/features/player/PlayerPane";
 import type { VideoPlayerHandle } from "@/features/player/VideoPlayer";
+import { SettingsPage } from "@/features/settings/SettingsPage";
 import { api } from "@/lib/api";
 import { desktopBridge } from "@/lib/bridge";
+import { useI18n } from "@/lib/i18n";
 import type {
   ArtifactRecord,
   ChatMessageRecord,
@@ -32,11 +34,24 @@ const INITIAL_LIVE_TURN: LiveTurnState = {
   error: null,
 };
 
+const RUNTIME_STORAGE_KEY = "pacific.runtime";
+const RETRIEVER_STORAGE_KEY = "pacific.retriever";
+
+function readStoredString(key: string, fallback: string): string {
+  try {
+    return window.localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function App() {
+  const { t } = useI18n();
   const playerRef = useRef<VideoPlayerHandle | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingCrossVideoSeekRef = useRef<{ mediaId: string; ms: number } | null>(null);
 
+  const [activeView, setActiveView] = useState<AppView>("workbench");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
@@ -48,7 +63,9 @@ export function App() {
   const [runtimes, setRuntimes] = useState<RuntimeInfo[]>([
     { id: "langgraph", name: "LangGraph", available: true, reason: null },
   ]);
-  const [selectedRuntime, setSelectedRuntime] = useState("langgraph");
+  const [selectedRuntime, setSelectedRuntimeState] = useState(() =>
+    readStoredString(RUNTIME_STORAGE_KEY, "langgraph"),
+  );
   const [retrievers, setRetrievers] = useState<RetrieverInfo[]>([
     {
       id: "pg_hierarchical_hybrid",
@@ -56,7 +73,27 @@ export function App() {
       description: "BM25 + pgvector",
     },
   ]);
-  const [selectedRetriever, setSelectedRetriever] = useState("pg_hierarchical_hybrid");
+  const [selectedRetriever, setSelectedRetrieverState] = useState(() =>
+    readStoredString(RETRIEVER_STORAGE_KEY, "pg_hierarchical_hybrid"),
+  );
+
+  const setSelectedRuntime = useCallback((runtimeId: string) => {
+    setSelectedRuntimeState(runtimeId);
+    try {
+      window.localStorage.setItem(RUNTIME_STORAGE_KEY, runtimeId);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const setSelectedRetriever = useCallback((retrieverId: string) => {
+    setSelectedRetrieverState(retrieverId);
+    try {
+      window.localStorage.setItem(RETRIEVER_STORAGE_KEY, retrieverId);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
 
   const [skills, setSkills] = useState<SkillManifest[]>([]);
   const [activeSkill, setActiveSkill] = useState<SkillManifest | null>(null);
@@ -118,12 +155,18 @@ export function App() {
         setWorkspaces(wsList);
         if (rtList.length > 0) {
           setRuntimes(rtList);
-          const firstAvail = rtList.find((r) => r.available) ?? rtList[0];
-          setSelectedRuntime(firstAvail.id);
+          setSelectedRuntimeState((prev) => {
+            const matched = rtList.find((r) => r.id === prev && r.available);
+            if (matched) return matched.id;
+            const firstAvail = rtList.find((r) => r.available) ?? rtList[0];
+            return firstAvail.id;
+          });
         }
         if (retList.length > 0) {
           setRetrievers(retList);
-          setSelectedRetriever(retList[0].id);
+          setSelectedRetrieverState((prev) =>
+            retList.some((r) => r.id === prev) ? prev : retList[0].id,
+          );
         }
         setSkills(skillList);
 
@@ -239,10 +282,10 @@ export function App() {
       return activeSessionId;
     }
     if (!activeWorkspaceId) {
-      throw new Error("Create or select a workspace first.");
+      throw new Error(t("workspace.selectFirst"));
     }
     const created = await api.createSession(activeWorkspaceId, {
-      title: "Research Session",
+      title: t("workspace.defaultSessionTitle"),
       runtime_adapter: selectedRuntime,
       retriever_strategy: selectedRetriever,
     });
@@ -401,7 +444,7 @@ export function App() {
       if ((err as Error).name !== "AbortError") {
         setLiveTurn((prev) => ({
           ...prev,
-          error: err instanceof Error ? err.message : "Stream failed",
+          error: err instanceof Error ? err.message : t("chat.streamFailed"),
         }));
       }
     } finally {
@@ -433,7 +476,7 @@ export function App() {
       if ((err as Error).name !== "AbortError") {
         setLiveTurn((prev) => ({
           ...prev,
-          error: err instanceof Error ? err.message : "Resume failed",
+          error: err instanceof Error ? err.message : t("chat.resumeFailed"),
         }));
       }
     } finally {
@@ -458,32 +501,40 @@ export function App() {
   const activeMedia = mediaAssets.find((m) => m.id === activeMediaId) ?? null;
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-[#FAFAFA] text-[#18181B] overflow-hidden">
+    <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-canvas text-ink overflow-hidden">
       <TopBar
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
         onCreateWorkspace={handleCreateWorkspace}
-        runtimes={runtimes}
-        selectedRuntime={selectedRuntime}
-        onSelectRuntime={setSelectedRuntime}
-        retrievers={retrievers}
-        selectedRetriever={selectedRetriever}
-        onSelectRetriever={setSelectedRetriever}
+        activeView={activeView}
+        onChangeView={setActiveView}
         isDesktop={isDesktop}
       />
 
-      <div className="lg:hidden px-3 py-2 bg-[#FFFFFF] border-b border-[#E4E4E7] flex justify-center">
-        <Tabs value={mobilePane} onValueChange={setMobilePane}>
-          <TabsList>
-            <TabsTrigger value="player">Player & Media</TabsTrigger>
-            <TabsTrigger value="chat">Research Stream</TabsTrigger>
-            <TabsTrigger value="canvas">Artifact Canvas</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+      {activeView === "settings" ? (
+        <SettingsPage
+          runtimes={runtimes}
+          selectedRuntime={selectedRuntime}
+          onSelectRuntime={setSelectedRuntime}
+          retrievers={retrievers}
+          selectedRetriever={selectedRetriever}
+          onSelectRetriever={setSelectedRetriever}
+          onBack={() => setActiveView("workbench")}
+        />
+      ) : (
+        <>
+          <div className="lg:hidden px-3 py-2 bg-surface border-b border-border flex justify-center">
+            <Tabs value={mobilePane} onValueChange={setMobilePane}>
+              <TabsList>
+                <TabsTrigger value="player">{t("nav.mobile.player")}</TabsTrigger>
+                <TabsTrigger value="chat">{t("nav.mobile.chat")}</TabsTrigger>
+                <TabsTrigger value="canvas">{t("nav.mobile.canvas")}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
 
-      <main className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)_400px] xl:grid-cols-[380px_minmax(0,1fr)_440px]">
+          <main className="flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)_420px] xl:grid-cols-[420px_minmax(0,1fr)_440px]">
         <div
           className={
             mobilePane === "player" ? "flex flex-col min-h-0" : "hidden lg:flex lg:flex-col min-h-0"
@@ -547,7 +598,9 @@ export function App() {
             defaultMediaId={activeMediaId ?? undefined}
           />
         </div>
-      </main>
+          </main>
+        </>
+      )}
     </div>
   );
 }

@@ -21,25 +21,25 @@ export function MarkdownView({
   const lines = markdown.split(/\r?\n/);
 
   return (
-    <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg p-4 space-y-2 text-sm text-[#18181B]">
+    <div className="bg-surface border border-border rounded-lg p-4 space-y-2 text-sm text-ink">
       {lines.map((line, idx) => {
         if (line.startsWith("### ")) {
           return (
-            <h3 key={idx} className="text-sm font-semibold text-[#18181B] pt-2">
+            <h3 key={idx} className="text-sm font-semibold text-ink pt-2">
               {line.slice(4)}
             </h3>
           );
         }
         if (line.startsWith("## ")) {
           return (
-            <h2 key={idx} className="text-[16px] font-semibold text-[#18181B] pt-2">
+            <h2 key={idx} className="text-[16px] font-semibold text-ink pt-2">
               {line.slice(3)}
             </h2>
           );
         }
         if (line.startsWith("# ")) {
           return (
-            <h1 key={idx} className="text-[18px] font-semibold text-[#18181B] pt-1">
+            <h1 key={idx} className="text-[18px] font-semibold text-ink pt-1">
               {line.slice(2)}
             </h1>
           );
@@ -47,7 +47,7 @@ export function MarkdownView({
         if (line.startsWith("- ") || line.startsWith("* ")) {
           return (
             <div key={idx} className="flex gap-2 pl-2">
-              <span className="text-[#71717A]">•</span>
+              <span className="text-muted">•</span>
               <div className="flex-1">
                 <CitationText
                   text={line.slice(2)}

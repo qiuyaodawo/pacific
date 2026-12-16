@@ -11,15 +11,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   default:
-    "bg-[#0F766E] text-white border border-[#0F766E] hover:bg-[#115E59] hover:border-[#115E59]",
+    "bg-accent text-on-accent border border-accent hover:bg-accent-hover hover:border-accent-hover",
   secondary:
-    "bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7] hover:bg-[#E4E4E7]/60",
+    "bg-panel text-ink border border-border hover:bg-border/60",
   outline:
-    "bg-[#FFFFFF] text-[#18181B] border border-[#E4E4E7] hover:bg-[#F4F4F5]",
+    "bg-surface text-ink border border-border hover:bg-panel",
   ghost:
-    "bg-transparent text-[#18181B] border border-transparent hover:bg-[#F4F4F5]",
+    "bg-transparent text-ink border border-transparent hover:bg-panel",
   destructive:
-    "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEE2E2]",
+    "bg-error-tint text-error border border-error-border hover:bg-error-border/40",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -42,7 +42,7 @@ export function Button({
       disabled={disabled}
       className={cn(
         "inline-flex items-center font-medium transition-colors cursor-pointer select-none",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0F766E]",
+        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
         "disabled:opacity-50 disabled:pointer-events-none",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],

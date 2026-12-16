@@ -7,6 +7,7 @@ import { ClaimVerificationBadge } from "@/features/chat/ClaimVerificationBadge";
 import { FrameInspectionCard } from "@/features/chat/FrameInspectionCard";
 import { PlanConfirmationCard } from "@/features/chat/PlanConfirmationCard";
 import { ToolCallCard, type ToolCallEntry } from "@/features/chat/ToolCallCard";
+import { useI18n } from "@/lib/i18n";
 import { formatMs } from "@/lib/utils";
 import type {
   ChatMessageRecord,
@@ -58,6 +59,7 @@ export function ChatPane({
   activeMediaId,
   disabled = false,
 }: ChatPaneProps) {
+  const { t } = useI18n();
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -97,26 +99,31 @@ export function ChatPane({
     liveTurn.error !== null;
 
   return (
-    <section className="flex flex-col bg-[#FAFAFA] min-h-0 min-w-0">
-      <div className="h-10 shrink-0 px-4 bg-[#FFFFFF] border-b border-[#E4E4E7] flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-[#18181B]">
-          Research Stream
-        </span>
+    <section className="flex flex-col flex-1 bg-canvas min-h-0 min-w-0 overflow-hidden">
+      <div className="h-11 shrink-0 px-4 bg-surface border-b border-border flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Sparkles className="w-4 h-4 text-accent shrink-0" />
+          <span className="text-[13px] font-semibold text-ink truncate">
+            {t("chat.heading")}
+          </span>
+        </div>
         {liveTurn.route ? (
-          <Badge variant="teal">{liveTurn.route.track}</Badge>
+          <Badge variant="default" className="font-mono">
+            {liveTurn.route.track}
+          </Badge>
         ) : null}
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto pane-scroll p-4 space-y-4">
         {messages.length === 0 && !hasLiveArtifacts ? (
-          <div className="max-w-lg mx-auto mt-12 p-5 bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg space-y-2">
-            <h2 className="text-sm font-semibold text-[#18181B]">
-              Ask a question or launch a Skill
+          <div className="max-w-lg mx-auto mt-12 p-5 bg-surface border border-border rounded-lg space-y-2">
+            <h2 className="text-sm font-semibold text-ink">
+              {t("chat.emptyTitle")}
             </h2>
-            <p className="text-[13px] text-[#71717A] leading-relaxed">
-              Select a video on the left, optionally pin a keyframe range, and ask about
-              concepts, timestamps, or visual details on screen. Citations appear as
-              clickable <span className="font-mono text-[#0F766E]">[mm:ss]</span> links.
+            <p className="text-[13px] text-muted leading-relaxed">
+              {t("chat.emptyBodyPrefix")}{" "}
+              <span className="font-mono text-accent">[mm:ss]</span>{" "}
+              {t("chat.emptyBodySuffix")}
             </p>
           </div>
         ) : null}
@@ -126,21 +133,21 @@ export function ChatPane({
             key={msg.id}
             className={
               msg.role === "user"
-                ? "ml-auto max-w-[85%] bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg px-3.5 py-2.5"
-                : "max-w-[95%] bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg px-4 py-3"
+                ? "ml-auto max-w-[85%] bg-surface border border-border rounded-lg px-3.5 py-2.5"
+                : "max-w-[95%] bg-surface border border-border rounded-lg px-4 py-3"
             }
           >
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-xs font-semibold text-[#71717A]">
-                {msg.role === "user" ? "You" : "Pacific"}
+              <span className="text-xs font-semibold text-muted">
+                {msg.role === "user" ? t("chat.you") : "Pacific"}
               </span>
               {msg.selected_range ? (
-                <span className="font-mono text-[11px] text-[#0F766E] tabular-nums">
+                <span className="font-mono text-[11px] text-accent tabular-nums">
                   [{formatMs(msg.selected_range.start_ms)}–{formatMs(msg.selected_range.end_ms)}]
                 </span>
               ) : null}
             </div>
-            <div className="text-sm text-[#18181B]">
+            <div className="text-sm text-ink">
               <CitationText
                 text={msg.content}
                 onSeek={onSeek}
@@ -177,14 +184,14 @@ export function ChatPane({
             ))}
 
             {liveTurn.assistantText ? (
-              <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg px-4 py-3 space-y-2">
+              <div className="bg-surface border border-border rounded-lg px-4 py-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#71717A]">Pacific</span>
+                  <span className="text-xs font-semibold text-muted">Pacific</span>
                   {liveTurn.streaming ? (
-                    <span className="text-xs text-[#0F766E]">Streaming...</span>
+                    <span className="text-xs text-accent">{t("chat.streaming")}</span>
                   ) : null}
                 </div>
-                <div className="text-sm text-[#18181B]">
+                <div className="text-sm text-ink">
                   <CitationText
                     text={liveTurn.assistantText}
                     onSeek={onSeek}
@@ -193,8 +200,8 @@ export function ChatPane({
                 </div>
               </div>
             ) : liveTurn.streaming ? (
-              <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg px-4 py-3">
-                <span className="text-xs text-[#71717A]">Analyzing video context...</span>
+              <div className="bg-surface border border-border rounded-lg px-4 py-3">
+                <span className="text-xs text-muted">{t("chat.analyzing")}</span>
               </div>
             ) : null}
 
@@ -203,7 +210,7 @@ export function ChatPane({
             ) : null}
 
             {liveTurn.error ? (
-              <div className="flex items-start gap-2 p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-error-tint border border-error-border text-xs text-error">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{liveTurn.error}</span>
               </div>
@@ -214,20 +221,20 @@ export function ChatPane({
 
       <form
         onSubmit={handleSubmit}
-        className="shrink-0 bg-[#FFFFFF] border-t border-[#E4E4E7] p-3 space-y-2"
+        className="shrink-0 bg-surface border-t border-border p-3 space-y-2"
       >
         {selectedRange || activeSkill ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {selectedRange ? (
               <Badge variant="teal" className="font-mono tabular-nums">
                 <span>
-                  Range [{formatMs(selectedRange.start_ms)}–{formatMs(selectedRange.end_ms)}]
+                  {t("chat.range")} [{formatMs(selectedRange.start_ms)}–{formatMs(selectedRange.end_ms)}]
                 </span>
                 <button
                   type="button"
                   onClick={onClearRange}
-                  className="ml-1 hover:text-[#18181B] cursor-pointer"
-                  aria-label="Remove range"
+                  className="ml-1 hover:text-ink cursor-pointer"
+                  aria-label={t("chat.removeRange")}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -235,13 +242,13 @@ export function ChatPane({
             ) : null}
             {activeSkill ? (
               <Badge variant="default">
-                <Sparkles className="w-3 h-3 text-[#0F766E]" />
-                <span>Skill: {activeSkill.name}</span>
+                <Sparkles className="w-3 h-3 text-accent" />
+                <span>{t("chat.skill")}: {activeSkill.name}</span>
                 <button
                   type="button"
                   onClick={onClearSkill}
-                  className="ml-1 hover:text-[#18181B] cursor-pointer"
-                  aria-label="Clear skill"
+                  className="ml-1 hover:text-ink cursor-pointer"
+                  aria-label={t("chat.clearSkill")}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -257,13 +264,13 @@ export function ChatPane({
             onKeyDown={handleKeyDown}
             rows={2}
             disabled={disabled || liveTurn.streaming}
-            placeholder="Ask about this video, compare concepts, or run a skill..."
-            className="flex-1 resize-none px-3 py-2 text-sm bg-[#FFFFFF] border border-[#E4E4E7] rounded-md focus-visible:outline-2 focus-visible:outline-[#0F766E] disabled:opacity-50"
+            placeholder={t("chat.inputPlaceholder")}
+            className="flex-1 resize-none px-3 py-2 text-sm bg-surface border border-border rounded-md focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
           />
           {liveTurn.streaming ? (
             <Button variant="destructive" onClick={onStopStream} className="h-10 px-3">
               <Square className="w-3.5 h-3.5" />
-              <span>Stop</span>
+              <span>{t("chat.stop")}</span>
             </Button>
           ) : (
             <Button
@@ -272,7 +279,7 @@ export function ChatPane({
               className="h-10 px-3"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Send</span>
+              <span>{t("chat.send")}</span>
             </Button>
           )}
         </div>

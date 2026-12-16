@@ -34,7 +34,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/30 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -42,24 +42,24 @@ export function Dialog({
     >
       <div
         className={cn(
-          "w-full max-w-md bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg p-5",
+          "w-full max-w-md bg-surface border border-border rounded-lg p-5",
           className,
         )}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
-            <h2 id="dialog-title" className="text-[18px] font-semibold text-[#18181B]">
+            <h2 id="dialog-title" className="text-[18px] font-semibold text-ink">
               {title}
             </h2>
             {description ? (
-              <p className="text-xs text-[#71717A] mt-1">{description}</p>
+              <p className="text-xs text-muted mt-1">{description}</p>
             ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5] cursor-pointer"
+            className="p-1 rounded-md text-muted hover:text-ink hover:bg-panel cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-4 h-4" />

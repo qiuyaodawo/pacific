@@ -11,8 +11,8 @@ export function Select({ className, wrapperClassName, children, ...props }: Sele
     <div className={cn("relative inline-flex items-center", wrapperClassName)}>
       <select
         className={cn(
-          "appearance-none h-8 pl-2.5 pr-7 text-[13px] bg-[#FFFFFF] text-[#18181B] border border-[#E4E4E7] rounded-md",
-          "hover:border-[#D4D4D8] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0F766E]",
+          "appearance-none h-8 pl-2.5 pr-7 text-[13px] bg-surface text-ink border border-border rounded-md",
+          "hover:border-border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
           "disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer",
           className,
         )}
@@ -20,7 +20,7 @@ export function Select({ className, wrapperClassName, children, ...props }: Sele
       >
         {children}
       </select>
-      <ChevronDown className="w-3.5 h-3.5 text-[#71717A] pointer-events-none absolute right-2" />
+      <ChevronDown className="w-3.5 h-3.5 text-muted pointer-events-none absolute right-2" />
     </div>
   );
 }

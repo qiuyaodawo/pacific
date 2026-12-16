@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg",
+        "bg-surface border border-border rounded-lg",
         className,
       )}
       {...props}
@@ -17,7 +17,7 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        "px-3.5 py-2.5 border-b border-[#E4E4E7] flex items-center justify-between gap-2",
+        "px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2",
         className,
       )}
       {...props}
@@ -28,7 +28,7 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("text-[13px] font-semibold text-[#18181B] leading-tight", className)}
+      className={cn("text-[13px] font-semibold text-ink leading-tight", className)}
       {...props}
     />
   );
