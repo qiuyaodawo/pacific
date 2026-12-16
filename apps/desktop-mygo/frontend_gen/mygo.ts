@@ -29,16 +29,24 @@ export interface PickedVideo {
 
 /** DesktopBridge exposes desktop capabilities to the frontend via mygo.Bind. */
 export const DesktopBridge = {
+  /** CloseWindow closes the main desktop window. */
+  closeWindow: bind<[], void>("DesktopBridge.CloseWindow", () => []),
   /** GetAppInfo returns Pacific desktop runtime metadata. */
   getAppInfo: bind<[], AppInfo>("DesktopBridge.GetAppInfo", () => []),
   /** GetBackendStatus returns the current Python sidecar health and base URL. */
   getBackendStatus: bind<[], BackendStatus>("DesktopBridge.GetBackendStatus", () => []),
   /** GetLocalMediaUrl registers filePath in the 127.0.0.1 Range proxy and returns its URL. */
   getLocalMediaUrl: bind<[string], string>("DesktopBridge.GetLocalMediaUrl", (filePath: string) => [filePath]),
+  /** IsMaximized reports whether the main desktop window is currently maximized. */
+  isMaximized: bind<[], boolean>("DesktopBridge.IsMaximized", () => []),
+  /** Minimize minimizes the main desktop window. */
+  minimize: bind<[], void>("DesktopBridge.Minimize", () => []),
   /** OpenPath reveals an exported file or opens a folder in the OS file manager. */
   openPath: bind<[string], void>("DesktopBridge.OpenPath", (targetPath: string) => [targetPath]),
   /** PickLocalVideos opens the native OS multi-file picker filtered to supported video formats. */
   pickLocalVideos: bind<[], PickedVideo[]>("DesktopBridge.PickLocalVideos", () => []),
+  /** ToggleMaximize toggles between maximized and restored window states and returns the new state. */
+  toggleMaximize: bind<[], boolean>("DesktopBridge.ToggleMaximize", () => []),
 } as const;
 
 // ---- Events ----

@@ -85,6 +85,45 @@ func main() {
 			mygo.Shell.ShowItemInFolder(targetPath)
 			return nil
 		},
+		Minimize: func() {
+			winMu.RLock()
+			w := activeWin
+			winMu.RUnlock()
+			if w != nil {
+				w.Minimize()
+			}
+		},
+		ToggleMaximize: func() bool {
+			winMu.RLock()
+			w := activeWin
+			winMu.RUnlock()
+			if w == nil {
+				return false
+			}
+			if w.IsMaximized() {
+				w.Unmaximize()
+				return false
+			}
+			w.Maximize()
+			return true
+		},
+		IsMaximized: func() bool {
+			winMu.RLock()
+			w := activeWin
+			winMu.RUnlock()
+			if w == nil {
+				return false
+			}
+			return w.IsMaximized()
+		},
+		CloseWindow: func() {
+			winMu.RLock()
+			w := activeWin
+			winMu.RUnlock()
+			if w != nil {
+				w.Close()
+			}
+		},
 	})
 
 	mygo.Bind(desktopBridge)
@@ -94,14 +133,16 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:           "Pacific",
-			Width:           1440,
-			Height:          900,
-			MinWidth:        960,
-			MinHeight:       640,
-			BackgroundColor: "#FAFAFA",
-			StateKey:        "main",
-			URL:             "/",
+			Title:             "Pacific",
+			Width:             1440,
+			Height:            900,
+			MinWidth:          960,
+			MinHeight:         640,
+			BackgroundColor:   "#FAFAFA",
+			TitleBarStyle:     mygo.TitleBarHidden,
+			HideWindowButtons: true,
+			StateKey:          "main",
+			URL:               "/",
 		})
 
 		winMu.Lock()

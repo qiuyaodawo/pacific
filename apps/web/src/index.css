@@ -114,3 +114,14 @@
 .pane-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--p-scroll-thumb-hover);
 }
+
+.app-drag {
+  --app-region: drag;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.app-no-drag {
+  --app-region: no-drag;
+  -webkit-app-region: no-drag;
+}

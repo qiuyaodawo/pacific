@@ -22,6 +22,10 @@ interface MyGoDesktopBridge {
   GetBackendStatus?: () => Promise<BackendStatus>;
   OpenPath?: (targetPath: string) => Promise<void>;
   GetAppInfo?: () => Promise<AppInfo>;
+  Minimize?: () => Promise<void>;
+  ToggleMaximize?: () => Promise<boolean>;
+  IsMaximized?: () => Promise<boolean>;
+  CloseWindow?: () => Promise<void>;
   EventsOn?: (event: string, callback: (payload: unknown) => void) => () => void;
 }
 
@@ -139,6 +143,56 @@ export const desktopBridge = {
       version: "0.1.0",
       runtime: "web",
     };
+  },
+
+  async minimizeWindow(): Promise<void> {
+    const bridge = getMyGoBridge();
+    if (bridge?.Minimize) {
+      await bridge.Minimize();
+      return;
+    }
+    const win = window as MyGoWindow;
+    if (win.mygo?.call) {
+      await win.mygo.call("DesktopBridge.Minimize");
+    }
+  },
+
+  async toggleMaximizeWindow(): Promise<boolean> {
+    const bridge = getMyGoBridge();
+    if (bridge?.ToggleMaximize) {
+      return bridge.ToggleMaximize();
+    }
+    const win = window as MyGoWindow;
+    if (win.mygo?.call) {
+      const res = await win.mygo.call("DesktopBridge.ToggleMaximize");
+      return Boolean(res);
+    }
+    return false;
+  },
+
+  async isWindowMaximized(): Promise<boolean> {
+    const bridge = getMyGoBridge();
+    if (bridge?.IsMaximized) {
+      return bridge.IsMaximized();
+    }
+    const win = window as MyGoWindow;
+    if (win.mygo?.call) {
+      const res = await win.mygo.call("DesktopBridge.IsMaximized");
+      return Boolean(res);
+    }
+    return false;
+  },
+
+  async closeWindow(): Promise<void> {
+    const bridge = getMyGoBridge();
+    if (bridge?.CloseWindow) {
+      await bridge.CloseWindow();
+      return;
+    }
+    const win = window as MyGoWindow;
+    if (win.mygo?.call) {
+      await win.mygo.call("DesktopBridge.CloseWindow");
+    }
   },
 
   subscribeBackendStatus(callback: (status: BackendStatus) => void): () => void {

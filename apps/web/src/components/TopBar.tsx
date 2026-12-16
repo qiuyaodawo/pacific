@@ -1,9 +1,22 @@
-import { useState, type FormEvent } from "react";
-import { Globe, Monitor, Moon, Plus, Settings, Sun, Waves } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  Copy,
+  Globe,
+  Minus,
+  Monitor,
+  Moon,
+  Plus,
+  Settings,
+  Square,
+  Sun,
+  Waves,
+  X,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
+import { desktopBridge } from "@/lib/bridge";
 import { useI18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 import type { Workspace } from "@/types/pacific";
@@ -36,6 +49,23 @@ export function TopBar({
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let active = true;
+    void desktopBridge.isWindowMaximized().then((max) => {
+      if (active) setIsMaximized(max);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isDesktop]);
+
+  const handleToggleMaximize = async () => {
+    const next = await desktopBridge.toggleMaximizeWindow();
+    setIsMaximized(next);
+  };
 
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
@@ -61,8 +91,11 @@ export function TopBar({
   const isSettings = activeView === "settings";
 
   return (
-    <header className="min-h-13 shrink-0 bg-surface border-b border-border px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
-      <div className="flex items-center gap-3 min-w-0">
+    <header
+      onDoubleClick={isDesktop ? () => void handleToggleMaximize() : undefined}
+      className={`min-h-13 shrink-0 bg-surface border-b border-border px-4 py-2 flex flex-wrap items-center justify-between gap-2.5${isDesktop ? " app-drag" : ""}`}
+    >
+      <div className="flex items-center gap-3 min-w-0 app-no-drag">
         <button
           type="button"
           onClick={() => onChangeView("workbench")}
@@ -109,7 +142,7 @@ export function TopBar({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 app-no-drag">
         <Button
           variant="outline"
           size="sm"
@@ -149,6 +182,45 @@ export function TopBar({
             </>
           )}
         </Badge>
+
+        {isDesktop ? (
+          <>
+            <div className="h-4 w-px bg-border mx-0.5 shrink-0" />
+            <div className="flex items-center gap-0.5" role="group" aria-label="Window controls">
+              <button
+                type="button"
+                onClick={() => void desktopBridge.minimizeWindow()}
+                title="Minimize"
+                aria-label="Minimize"
+                className="w-8 h-7 rounded-md flex items-center justify-center text-muted hover:text-ink hover:bg-panel transition-colors cursor-pointer"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleToggleMaximize()}
+                title={isMaximized ? "Restore" : "Maximize"}
+                aria-label={isMaximized ? "Restore" : "Maximize"}
+                className="w-8 h-7 rounded-md flex items-center justify-center text-muted hover:text-ink hover:bg-panel transition-colors cursor-pointer"
+              >
+                {isMaximized ? (
+                  <Copy className="w-3 h-3" />
+                ) : (
+                  <Square className="w-3 h-3" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void desktopBridge.closeWindow()}
+                title="Close"
+                aria-label="Close"
+                className="w-8 h-7 rounded-md flex items-center justify-center text-muted hover:text-white hover:bg-[#DC2626] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </>
+        ) : null}
       </div>
 
       <Dialog

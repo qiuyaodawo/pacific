@@ -36,20 +36,28 @@ type AppInfo struct {
 
 // DesktopBridge exposes desktop capabilities to the frontend via mygo.Bind.
 type DesktopBridge struct {
-	proxy     *media.Proxy
-	sidecar   *sidecar.Manager
-	pickFiles func() ([]string, error)
-	openPath  func(targetPath string) error
-	appInfo   AppInfo
+	proxy          *media.Proxy
+	sidecar        *sidecar.Manager
+	pickFiles      func() ([]string, error)
+	openPath       func(targetPath string) error
+	minimize       func()
+	toggleMaximize func() bool
+	isMaximized    func() bool
+	closeWindow    func()
+	appInfo        AppInfo
 }
 
 // Options configures a DesktopBridge instance.
 type Options struct {
-	Proxy     *media.Proxy
-	Sidecar   *sidecar.Manager
-	PickFiles func() ([]string, error)
-	OpenPath  func(targetPath string) error
-	Version   string
+	Proxy          *media.Proxy
+	Sidecar        *sidecar.Manager
+	PickFiles      func() ([]string, error)
+	OpenPath       func(targetPath string) error
+	Minimize       func()
+	ToggleMaximize func() bool
+	IsMaximized    func() bool
+	CloseWindow    func()
+	Version        string
 }
 
 // NewDesktopBridge constructs a DesktopBridge wired to the media proxy and sidecar manager.
@@ -59,10 +67,14 @@ func NewDesktopBridge(opts Options) *DesktopBridge {
 		version = "0.1.0"
 	}
 	return &DesktopBridge{
-		proxy:     opts.Proxy,
-		sidecar:   opts.Sidecar,
-		pickFiles: opts.PickFiles,
-		openPath:  opts.OpenPath,
+		proxy:          opts.Proxy,
+		sidecar:        opts.Sidecar,
+		pickFiles:      opts.PickFiles,
+		openPath:       opts.OpenPath,
+		minimize:       opts.Minimize,
+		toggleMaximize: opts.ToggleMaximize,
+		isMaximized:    opts.IsMaximized,
+		closeWindow:    opts.CloseWindow,
 		appInfo: AppInfo{
 			Name:    "Pacific",
 			Version: version,
@@ -157,6 +169,36 @@ func (b *DesktopBridge) OpenPath(targetPath string) error {
 // GetAppInfo returns Pacific desktop runtime metadata.
 func (b *DesktopBridge) GetAppInfo() AppInfo {
 	return b.appInfo
+}
+
+// Minimize minimizes the main desktop window.
+func (b *DesktopBridge) Minimize() {
+	if b.minimize != nil {
+		b.minimize()
+	}
+}
+
+// ToggleMaximize toggles between maximized and restored window states and returns the new state.
+func (b *DesktopBridge) ToggleMaximize() bool {
+	if b.toggleMaximize != nil {
+		return b.toggleMaximize()
+	}
+	return false
+}
+
+// IsMaximized reports whether the main desktop window is currently maximized.
+func (b *DesktopBridge) IsMaximized() bool {
+	if b.isMaximized != nil {
+		return b.isMaximized()
+	}
+	return false
+}
+
+// CloseWindow closes the main desktop window.
+func (b *DesktopBridge) CloseWindow() {
+	if b.closeWindow != nil {
+		b.closeWindow()
+	}
 }
 
 func defaultOpenPath(absPath string) error {
