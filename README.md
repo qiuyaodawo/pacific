@@ -2,6 +2,8 @@
 
 `Pacific` 是一个轻量、开箱即用、面向多场景视频分析与跨视频调研的开源 Video Agent 平台。围绕 **「渐进式多模态时间轴 + 可插拔 Skill + 可插拔 Agent Runtime + 可插拔检索策略」** 构建，使用 **MyGo (`egoist/mygo`)** 原生桌面壳 + **React 19** 三栏工作台 + **Python FastAPI** 核心引擎 + **PostgreSQL 17 (`pgvector`)** 单一基础设施底座。
 
+> 详细功能说明与操作教程请查阅 [用户使用指南（User Guide）](docs/user-guide.md)。
+
 ## 核心特性
 
 - **渐进式按需视觉（Agentic Vision）**：原生字幕优先，无字幕走句级时间戳 ASR；画面仅做场景变化轻量抽帧索引，分析期由 Agent 按需调用 `vision_inspect_frames` 抽取高清帧交 VLM 精读并缓存结果。
