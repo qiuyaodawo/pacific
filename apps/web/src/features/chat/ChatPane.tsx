@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { AlertCircle, Send, Sparkles, Square, X } from "lucide-react";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CitationText } from "@/features/chat/CitationText";
@@ -148,11 +149,19 @@ export function ChatPane({
               ) : null}
             </div>
             <div className="text-sm text-ink">
-              <CitationText
-                text={msg.content}
-                onSeek={onSeek}
-                defaultMediaId={msg.selected_range?.media_id ?? activeMediaId ?? undefined}
-              />
+              {msg.role === "assistant" ? (
+                <MarkdownContent
+                  content={msg.content}
+                  onSeek={onSeek}
+                  defaultMediaId={msg.selected_range?.media_id ?? activeMediaId ?? undefined}
+                />
+              ) : (
+                <CitationText
+                  text={msg.content}
+                  onSeek={onSeek}
+                  defaultMediaId={msg.selected_range?.media_id ?? activeMediaId ?? undefined}
+                />
+              )}
             </div>
           </div>
         ))}
@@ -192,8 +201,8 @@ export function ChatPane({
                   ) : null}
                 </div>
                 <div className="text-sm text-ink">
-                  <CitationText
-                    text={liveTurn.assistantText}
+                  <MarkdownContent
+                    content={liveTurn.assistantText}
                     onSeek={onSeek}
                     defaultMediaId={activeMediaId ?? undefined}
                   />

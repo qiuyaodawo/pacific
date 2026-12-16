@@ -5,11 +5,17 @@ export interface CitationTextProps {
   text: string;
   onSeek: (ms: number, mediaId?: string) => void;
   defaultMediaId?: string;
+  inline?: boolean;
 }
 
 const CITATION_REGEX = /\[(\d{1,2}:\d{2}(?::\d{2})?)(?:@([a-zA-Z0-9-]+))?\]/g;
 
-export function CitationText({ text, onSeek, defaultMediaId }: CitationTextProps) {
+export function CitationText({
+  text,
+  onSeek,
+  defaultMediaId,
+  inline = false,
+}: CitationTextProps) {
   const parts: Array<{ type: "text"; value: string } | { type: "citation"; label: string; ms: number; mediaId?: string }> = [];
   let lastIndex = 0;
 
@@ -33,23 +39,29 @@ export function CitationText({ text, onSeek, defaultMediaId }: CitationTextProps
     parts.push({ type: "text", value: text.slice(lastIndex) });
   }
 
+  const rendered = parts.map((part, idx) =>
+    part.type === "text" ? (
+      <Fragment key={idx}>{part.value}</Fragment>
+    ) : (
+      <button
+        key={idx}
+        type="button"
+        onClick={() => onSeek(part.ms, part.mediaId)}
+        className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-sm bg-accent-tint text-accent border border-accent-border hover:bg-accent-border/60 font-mono text-xs tabular-nums cursor-pointer align-baseline"
+        title={`Jump to ${part.label}`}
+      >
+        {part.label}
+      </button>
+    ),
+  );
+
+  if (inline) {
+    return <>{rendered}</>;
+  }
+
   return (
     <span className="whitespace-pre-wrap break-words leading-relaxed">
-      {parts.map((part, idx) =>
-        part.type === "text" ? (
-          <Fragment key={idx}>{part.value}</Fragment>
-        ) : (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => onSeek(part.ms, part.mediaId)}
-            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-sm bg-accent-tint text-accent border border-accent-border hover:bg-accent-border/60 font-mono text-xs tabular-nums cursor-pointer align-baseline"
-            title={`Jump to ${part.label}`}
-          >
-            {part.label}
-          </button>
-        ),
-      )}
+      {rendered}
     </span>
   );
 }
