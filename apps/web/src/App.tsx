@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { TopBar, type AppView } from "@/components/TopBar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CanvasPane } from "@/features/canvas/CanvasPane";
-import { ChatPane, type LiveTurnState } from "@/features/chat/ChatPane";
+import { ChatPane } from "@/features/chat/ChatPane";
+import {
+  applyTurnEvent,
+  INITIAL_LIVE_TURN,
+  type LiveTurnState,
+  type StoredTurnEvent,
+} from "@/features/chat/turnReducer";
 import { PlayerPane } from "@/features/player/PlayerPane";
-import type { VideoPlayerHandle } from "@/features/player/VideoPlayer";
+import { RangeSelectorStrip } from "@/features/player/RangeSelectorStrip";
+import {
+  VideoPlayer,
+  type VideoPlaybackSnapshot,
+  type VideoPlayerHandle,
+} from "@/features/player/VideoPlayer";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { api } from "@/lib/api";
 import { desktopBridge } from "@/lib/bridge";
@@ -23,19 +34,19 @@ import type {
   Workspace,
 } from "@/types/pacific";
 
-const INITIAL_LIVE_TURN: LiveTurnState = {
-  streaming: false,
-  route: null,
-  plan: null,
-  toolCalls: [],
-  inspections: [],
-  claimReport: null,
-  assistantText: "",
-  error: null,
-};
-
 const RUNTIME_STORAGE_KEY = "pacific.runtime";
 const RETRIEVER_STORAGE_KEY = "pacific.retriever";
+const CANVAS_WIDTH_STORAGE_KEY = "pacific.canvasWidth";
+const VIDEO_EXPANDED_STORAGE_KEY = "pacific.videoExpanded";
+const VIDEO_STAGE_RATIO_STORAGE_KEY = "pacific.videoStageRatio";
+const DEFAULT_CANVAS_WIDTH = 440;
+const MIN_CANVAS_WIDTH = 300;
+const MIN_CHAT_WIDTH = 340;
+const DEFAULT_VIDEO_STAGE_RATIO = 48;
+const MIN_VIDEO_STAGE_RATIO = 22;
+const MAX_VIDEO_STAGE_RATIO = 74;
+const MIN_VIDEO_STAGE_PX = 210;
+const MIN_CHAT_HEIGHT_PX = 180;
 
 function readStoredString(key: string, fallback: string): string {
   try {
@@ -45,9 +56,42 @@ function readStoredString(key: string, fallback: string): string {
   }
 }
 
+function readStoredCanvasWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(CANVAS_WIDTH_STORAGE_KEY);
+    if (!raw) return DEFAULT_CANVAS_WIDTH;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= MIN_CANVAS_WIDTH && parsed <= 1200) {
+      return Math.round(parsed);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_CANVAS_WIDTH;
+}
+
+function readStoredVideoStageRatio(): number {
+  try {
+    const raw = window.localStorage.getItem(VIDEO_STAGE_RATIO_STORAGE_KEY);
+    if (!raw) return DEFAULT_VIDEO_STAGE_RATIO;
+    const parsed = Number(raw);
+    if (
+      Number.isFinite(parsed) &&
+      parsed >= MIN_VIDEO_STAGE_RATIO &&
+      parsed <= MAX_VIDEO_STAGE_RATIO
+    ) {
+      return Math.round(parsed * 10) / 10;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_VIDEO_STAGE_RATIO;
+}
+
 export function App() {
   const { t } = useI18n();
   const playerRef = useRef<VideoPlayerHandle | null>(null);
+  const playbackSnapshotRef = useRef<VideoPlaybackSnapshot | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingCrossVideoSeekRef = useRef<{ mediaId: string; ms: number } | null>(null);
 
@@ -59,6 +103,14 @@ export function App() {
   const [chapters, setChapters] = useState<SemanticChapter[]>([]);
   const [keyframes, setKeyframes] = useState<KeyframeInfo[]>([]);
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
+  const [rangeStartMs, setRangeStartMs] = useState(0);
+  const [rangeEndMs, setRangeEndMs] = useState(30000);
+  const [videoExpanded, setVideoExpanded] = useState(() =>
+    readStoredString(VIDEO_EXPANDED_STORAGE_KEY, "false") === "true",
+  );
+  const [videoStageRatio, setVideoStageRatio] = useState<number>(readStoredVideoStageRatio);
+  const [isResizingVideoStage, setIsResizingVideoStage] = useState(false);
+  const centerPaneRef = useRef<HTMLDivElement | null>(null);
 
   const [runtimes, setRuntimes] = useState<RuntimeInfo[]>([
     { id: "langgraph", name: "LangGraph", available: true, reason: null },
@@ -106,7 +158,117 @@ export function App() {
   const [liveTurn, setLiveTurn] = useState<LiveTurnState>(INITIAL_LIVE_TURN);
 
   const [mobilePane, setMobilePane] = useState("chat");
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasWidth, setCanvasWidth] = useState(readStoredCanvasWidth);
+  const [isResizingCanvas, setIsResizingCanvas] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
   const isDesktop = desktopBridge.isDesktop;
+
+  const startResizeCanvas = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsResizingCanvas(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isResizingCanvas) return;
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const handleMouseMove = (event: MouseEvent) => {
+      const container = mainRef.current;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      const leftPaneWidth = videoExpanded
+        ? window.innerWidth >= 1280
+          ? 320
+          : 300
+        : window.innerWidth >= 1280
+          ? 420
+          : 400;
+      const maxCanvasWidth = Math.max(
+        MIN_CANVAS_WIDTH,
+        rect.width - leftPaneWidth - MIN_CHAT_WIDTH,
+      );
+      const nextWidth = Math.round(
+        Math.min(maxCanvasWidth, Math.max(MIN_CANVAS_WIDTH, rect.right - event.clientX)),
+      );
+      setCanvasWidth(nextWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingCanvas(false);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [isResizingCanvas, videoExpanded]);
+
+  const startResizeVideoStage = useCallback((event: React.MouseEvent) => {
+    event.preventDefault();
+    setIsResizingVideoStage(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isResizingVideoStage) return;
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "row-resize";
+    document.body.style.userSelect = "none";
+
+    const handleMouseMove = (event: MouseEvent) => {
+      const container = centerPaneRef.current;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const minPx = Math.max(MIN_VIDEO_STAGE_PX, (rect.height * MIN_VIDEO_STAGE_RATIO) / 100);
+      const maxPx = Math.min(
+        rect.height - MIN_CHAT_HEIGHT_PX,
+        (rect.height * MAX_VIDEO_STAGE_RATIO) / 100,
+      );
+      const clampedPx = Math.min(Math.max(minPx, event.clientY - rect.top), Math.max(minPx, maxPx));
+      const nextRatio = Math.round((clampedPx / rect.height) * 1000) / 10;
+      setVideoStageRatio(nextRatio);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingVideoStage(false);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [isResizingVideoStage]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(VIDEO_STAGE_RATIO_STORAGE_KEY, String(videoStageRatio));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [videoStageRatio]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CANVAS_WIDTH_STORAGE_KEY, String(canvasWidth));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [canvasWidth]);
 
   const loadWorkspaceDetail = useCallback(async (workspaceId: string) => {
     try {
@@ -295,110 +457,84 @@ export function App() {
 
   const handleAgentEvent = useCallback(
     (event: UnifiedAgentEvent, sessionId: string) => {
-      switch (event.event_type) {
-        case "route_decided":
-          setLiveTurn((prev) => ({ ...prev, route: event.payload }));
-          break;
-        case "plan_updated":
-          setLiveTurn((prev) => ({ ...prev, plan: event.payload }));
-          break;
-        case "tool_call":
-          setLiveTurn((prev) => ({
-            ...prev,
-            toolCalls: [
-              ...prev.toolCalls,
-              {
-                call_id: event.payload.call_id,
-                tool: event.payload.tool,
-                args: event.payload.args,
-              },
-            ],
-          }));
-          break;
-        case "tool_result":
-          setLiveTurn((prev) => ({
-            ...prev,
-            toolCalls: prev.toolCalls.map((tc) =>
-              tc.call_id === event.payload.call_id
-                ? { ...tc, summary: event.payload.summary }
-                : tc,
-            ),
-          }));
-          break;
-        case "frame_inspected":
-          setLiveTurn((prev) => ({
-            ...prev,
-            inspections: [...prev.inspections, event.payload],
-          }));
-          break;
-        case "claim_verified":
-          setLiveTurn((prev) => ({ ...prev, claimReport: event.payload }));
-          break;
-        case "text_delta":
-          setLiveTurn((prev) => ({
-            ...prev,
-            assistantText: prev.assistantText + event.payload.delta,
-          }));
-          break;
-        case "artifact_patch": {
-          const patch = event.payload;
-          const nextRecord: ArtifactRecord = {
-            id: patch.artifact_id,
-            session_id: sessionId,
-            skill_id: patch.skill_id,
-            renderer_type: patch.renderer_type,
-            version: patch.version,
-            content_json: patch.content_json,
-            citations_json: patch.citations,
-            verification_report: {},
-          };
-          setArtifacts((prev) => {
-            const idx = prev.findIndex((a) => a.id === nextRecord.id);
-            if (idx >= 0) {
-              const copy = [...prev];
-              copy[idx] = nextRecord;
-              return copy;
-            }
-            return [...prev, nextRecord];
-          });
-          setActiveArtifactId(nextRecord.id);
-          break;
-        }
-        case "checkpoint_saved":
-          break;
-        case "error":
-          setLiveTurn((prev) => ({ ...prev, error: event.payload.message }));
-          break;
-        case "done": {
-          const msgId = event.payload.message_id || `assistant-${Date.now()}`;
-          setLiveTurn((prev) => {
-            if (prev.assistantText.trim()) {
-              const text = prev.assistantText;
-              queueMicrotask(() => {
-                setMessages((msgs) =>
-                  msgs.some((m) => m.id === msgId)
-                    ? msgs
-                    : [
-                        ...msgs,
-                        {
-                          id: msgId,
-                          session_id: sessionId,
-                          role: "assistant",
-                          content: text,
-                        },
-                      ],
-                );
-              });
-            }
-            return {
-              ...prev,
-              streaming: false,
-              assistantText: "",
-            };
-          });
-          break;
-        }
+      if (event.event_type === "artifact_patch") {
+        const patch = event.payload;
+        const nextRecord: ArtifactRecord = {
+          id: patch.artifact_id,
+          session_id: sessionId,
+          skill_id: patch.skill_id,
+          renderer_type: patch.renderer_type,
+          version: patch.version,
+          content_json: patch.content_json,
+          citations_json: patch.citations,
+          verification_report: {},
+        };
+        setArtifacts((prev) => {
+          const idx = prev.findIndex((a) => a.id === nextRecord.id);
+          if (idx >= 0) {
+            const copy = [...prev];
+            copy[idx] = nextRecord;
+            return copy;
+          }
+          return [...prev, nextRecord];
+        });
+        setActiveArtifactId(nextRecord.id);
+        setCanvasOpen(true);
+        const stored: StoredTurnEvent = {
+          event_type: event.event_type,
+          payload: event.payload as unknown as Record<string, unknown>,
+        };
+        setLiveTurn((prev) => ({
+          ...prev,
+          events: [...prev.events, stored],
+        }));
+        return;
       }
+
+      if (event.event_type === "done") {
+        const msgId = event.payload.message_id || `assistant-${Date.now()}`;
+        setLiveTurn((prev) => {
+          // Keep live turn mounted when HITL plan confirmation is still pending.
+          if (prev.projection.plan?.awaiting_confirmation) {
+            return { ...prev, streaming: false };
+          }
+          const text = prev.projection.assistantText;
+          const events = prev.events;
+          if (text.trim() || events.length > 0) {
+            queueMicrotask(() => {
+              setMessages((msgs) =>
+                msgs.some((m) => m.id === msgId)
+                  ? msgs
+                  : [
+                      ...msgs,
+                      {
+                        id: msgId,
+                        session_id: sessionId,
+                        role: "assistant",
+                        content: text,
+                        events_json: events,
+                      },
+                    ],
+              );
+            });
+          }
+          return INITIAL_LIVE_TURN;
+        });
+        return;
+      }
+
+      const stored: StoredTurnEvent = {
+        event_type: event.event_type,
+        payload: event.payload as unknown as Record<string, unknown>,
+      };
+      setLiveTurn((prev) => ({
+        ...prev,
+        events:
+          event.event_type === "text_delta"
+            ? prev.events
+            : [...prev.events, stored],
+        projection: applyTurnEvent(prev.projection, stored),
+      }));
     },
     [],
   );
@@ -444,7 +580,10 @@ export function App() {
       if ((err as Error).name !== "AbortError") {
         setLiveTurn((prev) => ({
           ...prev,
-          error: err instanceof Error ? err.message : t("chat.streamFailed"),
+          projection: {
+            ...prev.projection,
+            error: err instanceof Error ? err.message : t("chat.streamFailed"),
+          },
         }));
       }
     } finally {
@@ -461,8 +600,13 @@ export function App() {
     setLiveTurn((prev) => ({
       ...prev,
       streaming: true,
-      plan: prev.plan ? { ...prev.plan, awaiting_confirmation: false } : null,
-      error: null,
+      projection: {
+        ...prev.projection,
+        plan: prev.projection.plan
+          ? { ...prev.projection.plan, awaiting_confirmation: false }
+          : null,
+        error: null,
+      },
     }));
 
     try {
@@ -476,7 +620,10 @@ export function App() {
       if ((err as Error).name !== "AbortError") {
         setLiveTurn((prev) => ({
           ...prev,
-          error: err instanceof Error ? err.message : t("chat.resumeFailed"),
+          projection: {
+            ...prev.projection,
+            error: err instanceof Error ? err.message : t("chat.resumeFailed"),
+          },
         }));
       }
     } finally {
@@ -499,6 +646,35 @@ export function App() {
   };
 
   const activeMedia = mediaAssets.find((m) => m.id === activeMediaId) ?? null;
+  const activeMediaDurationMs = activeMedia?.duration_ms ?? 0;
+
+  useEffect(() => {
+    setRangeStartMs(0);
+    setRangeEndMs(
+      activeMediaDurationMs > 0 ? Math.min(activeMediaDurationMs, 30000) : 30000,
+    );
+  }, [activeMediaId, activeMediaDurationMs]);
+
+  const maxMediaMs = Math.max(
+    activeMediaDurationMs,
+    keyframes.length > 0 ? keyframes[keyframes.length - 1].timestamp_ms : 0,
+    1000,
+  );
+
+  const handleToggleVideoExpand = useCallback(() => {
+    if (playerRef.current) {
+      playbackSnapshotRef.current = playerRef.current.getPlaybackState();
+    }
+    setVideoExpanded((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(VIDEO_EXPANDED_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   return (
     <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-canvas text-ink overflow-hidden">
@@ -509,6 +685,9 @@ export function App() {
         onCreateWorkspace={handleCreateWorkspace}
         activeView={activeView}
         onChangeView={setActiveView}
+        canvasOpen={canvasOpen}
+        onToggleCanvas={() => setCanvasOpen((prev) => !prev)}
+        artifactCount={artifacts.length}
         isDesktop={isDesktop}
       />
 
@@ -534,14 +713,26 @@ export function App() {
             </Tabs>
           </div>
 
-          <main className="flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)_420px] xl:grid-cols-[420px_minmax(0,1fr)_440px]">
+          <main
+            ref={mainRef}
+            style={{ "--canvas-w": `${canvasWidth}px` } as CSSProperties}
+            className={
+              videoExpanded
+                ? canvasOpen
+                  ? "flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[300px_minmax(420px,1fr)_var(--canvas-w)] xl:grid-cols-[320px_minmax(460px,1fr)_var(--canvas-w)]"
+                  : "flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]"
+                : canvasOpen
+                  ? "flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[400px_minmax(320px,1fr)_var(--canvas-w)] xl:grid-cols-[420px_minmax(320px,1fr)_var(--canvas-w)]"
+                  : "flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]"
+            }
+          >
         <div
           className={
             mobilePane === "player" ? "flex flex-col min-h-0" : "hidden lg:flex lg:flex-col min-h-0"
           }
         >
           <PlayerPane
-            ref={playerRef}
+            ref={videoExpanded ? undefined : playerRef}
             mediaAssets={mediaAssets}
             activeMedia={activeMedia}
             chapters={chapters}
@@ -561,14 +752,70 @@ export function App() {
             onRunSkill={handleRunSkill}
             onReloadSkills={() => void handleReloadSkills()}
             disabled={!activeWorkspaceId}
+            videoExpanded={videoExpanded}
+            onToggleVideoExpand={handleToggleVideoExpand}
+            initialPlayback={playbackSnapshotRef.current}
+            rangeStartMs={rangeStartMs}
+            rangeEndMs={rangeEndMs}
+            onChangeRangeStartMs={setRangeStartMs}
+            onChangeRangeEndMs={setRangeEndMs}
           />
         </div>
 
         <div
+          ref={centerPaneRef}
           className={
             mobilePane === "chat" ? "flex flex-col min-h-0" : "hidden lg:flex lg:flex-col min-h-0"
           }
         >
+          {videoExpanded ? (
+            <>
+              <div
+                style={{ height: `${videoStageRatio}%` }}
+                className="shrink-0 flex flex-col min-h-[210px] overflow-hidden bg-canvas/50 px-5 py-3"
+              >
+                <div className="w-full max-w-5xl mx-auto flex flex-col flex-1 min-h-0 gap-2.5">
+                  <VideoPlayer
+                    ref={playerRef}
+                    media={activeMedia}
+                    onTimeUpdateMs={setCurrentTimeMs}
+                    expanded
+                    onToggleExpand={handleToggleVideoExpand}
+                    initialPlayback={playbackSnapshotRef.current}
+                  />
+                  <div className="shrink-0">
+                    <RangeSelectorStrip
+                      mediaId={activeMediaId}
+                      maxMs={maxMediaMs}
+                      currentTimeMs={currentTimeMs}
+                      startMs={rangeStartMs}
+                      endMs={rangeEndMs}
+                      onChangeStartMs={setRangeStartMs}
+                      onChangeEndMs={setRangeEndMs}
+                      onAttachRange={setSelectedRange}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize video stage and research chat"
+                onMouseDown={startResizeVideoStage}
+                onDoubleClick={() => setVideoStageRatio(DEFAULT_VIDEO_STAGE_RATIO)}
+                className="relative h-2 shrink-0 border-t border-border bg-surface cursor-row-resize group flex items-center justify-center"
+              >
+                <div
+                  className={
+                    isResizingVideoStage
+                      ? "w-12 h-1 rounded-full bg-accent transition-colors"
+                      : "w-10 h-1 rounded-full bg-border group-hover:bg-accent/70 transition-colors"
+                  }
+                />
+              </div>
+            </>
+          ) : null}
           <ChatPane
             messages={messages}
             liveTurn={liveTurn}
@@ -587,15 +834,38 @@ export function App() {
 
         <div
           className={
-            mobilePane === "canvas" ? "flex flex-col min-h-0" : "hidden lg:flex lg:flex-col min-h-0"
+            mobilePane === "canvas"
+              ? canvasOpen
+                ? "relative flex flex-col min-h-0"
+                : "relative flex flex-col min-h-0 lg:hidden"
+              : canvasOpen
+                ? "relative hidden lg:flex lg:flex-col min-h-0"
+                : "hidden"
           }
         >
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize chat and artifact canvas"
+            onMouseDown={startResizeCanvas}
+            onDoubleClick={() => setCanvasWidth(DEFAULT_CANVAS_WIDTH)}
+            className="hidden lg:block absolute inset-y-0 -left-1 w-2 z-20 cursor-col-resize group"
+          >
+            <div
+              className={
+                isResizingCanvas
+                  ? "w-0.5 h-full mx-auto bg-accent"
+                  : "w-0.5 h-full mx-auto bg-transparent group-hover:bg-accent/60 transition-colors"
+              }
+            />
+          </div>
           <CanvasPane
             artifacts={artifacts}
             activeArtifactId={activeArtifactId}
             onSelectArtifact={setActiveArtifactId}
             onSeek={handleSeek}
             defaultMediaId={activeMediaId ?? undefined}
+            onClose={() => setCanvasOpen(false)}
           />
         </div>
           </main>

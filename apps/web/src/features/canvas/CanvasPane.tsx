@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Download, FileText } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Download, FileText, PanelRightClose } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ComparisonMatrixView } from "@/features/canvas/ComparisonMatrixView";
@@ -17,6 +16,7 @@ export interface CanvasPaneProps {
   onSelectArtifact: (artifactId: string) => void;
   onSeek: (ms: number, mediaId?: string) => void;
   defaultMediaId?: string;
+  onClose?: () => void;
 }
 
 const EXPORTERS: Array<{ id: ExportFormat; labelKey: TranslationKey }> = [
@@ -31,6 +31,7 @@ export function CanvasPane({
   onSelectArtifact,
   onSeek,
   defaultMediaId,
+  onClose,
 }: CanvasPaneProps) {
   const { t } = useI18n();
   const [selectedExporter, setSelectedExporter] =
@@ -68,25 +69,20 @@ export function CanvasPane({
   return (
     <aside className="flex flex-col flex-1 bg-surface border-l border-border min-h-0 min-w-0 overflow-hidden">
       <div className="h-11 shrink-0 px-4 bg-surface border-b border-border flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 shrink-0">
           <FileText className="w-4 h-4 text-accent shrink-0" />
-          <span className="text-[13px] font-semibold text-ink truncate">
+          <span className="text-[13px] font-semibold text-ink whitespace-nowrap">
             {t("canvas.heading")}
           </span>
-          {activeArtifact ? (
-            <Badge variant="default" className="shrink-0">
-              {activeArtifact.renderer_type}
-            </Badge>
-          ) : null}
         </div>
 
-        {artifacts.length > 0 && activeArtifact ? (
-          <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {artifacts.length > 0 && activeArtifact ? (
             <Select
               aria-label={t("canvas.versionAria")}
               value={activeArtifact.id}
               onChange={(e) => onSelectArtifact(e.target.value)}
-              className="h-7 text-xs"
+              className="h-7 text-xs max-w-[190px]"
             >
               {artifacts.map((art) => (
                 <option key={art.id} value={art.id}>
@@ -94,43 +90,55 @@ export function CanvasPane({
                 </option>
               ))}
             </Select>
-          </div>
-        ) : null}
+          ) : null}
+          {onClose ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              title={t("nav.closeCanvas")}
+              aria-label={t("nav.closeCanvas")}
+              className="hidden lg:inline-flex px-1.5 shrink-0"
+            >
+              <PanelRightClose className="w-3.5 h-3.5 text-muted" />
+            </Button>
+          ) : null}
+        </div>
       </div>
 
-      {activeArtifact ? (
-        <div className="px-4 py-2 bg-canvas border-b border-border flex items-center justify-between gap-2 shrink-0">
-          <Select
-            aria-label={t("canvas.exportFormatAria")}
-            value={selectedExporter}
-            onChange={(e) => setSelectedExporter(e.target.value as ExportFormat)}
-            className="h-7 text-xs"
-          >
-            {EXPORTERS.map((exp) => (
-              <option key={exp.id} value={exp.id}>
-                {t(exp.labelKey)}
-              </option>
-            ))}
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void handleExport()}
-            disabled={exporting}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{exporting ? t("canvas.exporting") : t("canvas.export")}</span>
-          </Button>
-        </div>
-      ) : null}
+      <div className="flex-1 overflow-y-auto pane-scroll p-5 space-y-4">
+        {activeArtifact ? (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <Select
+              aria-label={t("canvas.exportFormatAria")}
+              value={selectedExporter}
+              onChange={(e) => setSelectedExporter(e.target.value as ExportFormat)}
+              className="h-7 text-xs"
+            >
+              {EXPORTERS.map((exp) => (
+                <option key={exp.id} value={exp.id}>
+                  {t(exp.labelKey)}
+                </option>
+              ))}
+            </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleExport()}
+              disabled={exporting}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{exporting ? t("canvas.exporting") : t("canvas.export")}</span>
+            </Button>
+          </div>
+        ) : null}
 
-      {exportError ? (
-        <p className="px-3.5 py-1.5 text-xs text-error bg-error-tint border-b border-error-border">
-          {exportError}
-        </p>
-      ) : null}
+        {exportError ? (
+          <p className="px-3 py-2 rounded-lg text-xs text-error bg-error-tint border border-error-border">
+            {exportError}
+          </p>
+        ) : null}
 
-      <div className="flex-1 overflow-y-auto pane-scroll p-5">
         {!activeArtifact ? (
           <div className="mt-12 p-5 bg-surface border border-border rounded-lg text-center space-y-2">
             <FileText className="w-5 h-5 text-muted mx-auto" />

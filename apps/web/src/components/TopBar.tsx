@@ -5,6 +5,8 @@ import {
   Minus,
   Monitor,
   Moon,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Settings,
   Square,
@@ -30,6 +32,9 @@ export interface TopBarProps {
   onCreateWorkspace: (name: string, description: string | null) => Promise<void>;
   activeView: AppView;
   onChangeView: (view: AppView) => void;
+  canvasOpen: boolean;
+  onToggleCanvas: () => void;
+  artifactCount: number;
   isDesktop: boolean;
 }
 
@@ -40,6 +45,9 @@ export function TopBar({
   onCreateWorkspace,
   activeView,
   onChangeView,
+  canvasOpen,
+  onToggleCanvas,
+  artifactCount,
   isDesktop,
 }: TopBarProps) {
   const { t } = useI18n();
@@ -182,6 +190,29 @@ export function TopBar({
             </>
           )}
         </Badge>
+
+        {!isSettings ? (
+          <Button
+            variant={canvasOpen ? "secondary" : "outline"}
+            size="sm"
+            onClick={onToggleCanvas}
+            aria-pressed={canvasOpen}
+            title={canvasOpen ? t("nav.closeCanvas") : t("nav.openCanvas")}
+            className="hidden lg:inline-flex"
+          >
+            {canvasOpen ? (
+              <PanelRightClose className="w-3.5 h-3.5" />
+            ) : (
+              <PanelRightOpen className="w-3.5 h-3.5" />
+            )}
+            <span>{canvasOpen ? t("nav.closeCanvas") : t("nav.openCanvas")}</span>
+            {artifactCount > 0 ? (
+              <span className="font-mono text-[11px] px-1 rounded bg-accent-tint text-accent tabular-nums">
+                {artifactCount}
+              </span>
+            ) : null}
+          </Button>
+        ) : null}
 
         {isDesktop ? (
           <>

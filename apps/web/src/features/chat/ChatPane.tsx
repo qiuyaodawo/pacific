@@ -6,29 +6,22 @@ import { CitationText } from "@/features/chat/CitationText";
 import { ClaimVerificationBadge } from "@/features/chat/ClaimVerificationBadge";
 import { FrameInspectionCard } from "@/features/chat/FrameInspectionCard";
 import { PlanConfirmationCard } from "@/features/chat/PlanConfirmationCard";
-import { ToolCallCard, type ToolCallEntry } from "@/features/chat/ToolCallCard";
+import { ToolCallCard } from "@/features/chat/ToolCallCard";
+import {
+  hasTurnProjectionContent,
+  reduceTurnEvents,
+  type LiveTurnState,
+  type TurnProjection,
+} from "@/features/chat/turnReducer";
 import { useI18n } from "@/lib/i18n";
 import { formatMs } from "@/lib/utils";
 import type {
   ChatMessageRecord,
-  ClaimVerifiedPayload,
-  FrameInspectedPayload,
-  PlanUpdatedPayload,
-  RouteDecidedPayload,
   SelectedRange,
   SkillManifest,
 } from "@/types/pacific";
 
-export interface LiveTurnState {
-  streaming: boolean;
-  route: RouteDecidedPayload | null;
-  plan: PlanUpdatedPayload | null;
-  toolCalls: ToolCallEntry[];
-  inspections: FrameInspectedPayload[];
-  claimReport: ClaimVerifiedPayload | null;
-  assistantText: string;
-  error: string | null;
-}
+export type { LiveTurnState };
 
 export interface ChatPaneProps {
   messages: ChatMessageRecord[];
@@ -43,6 +36,83 @@ export interface ChatPaneProps {
   onSeek: (ms: number, mediaId?: string) => void;
   activeMediaId: string | null;
   disabled?: boolean;
+}
+
+function TurnTraceView({
+  keyPrefix,
+  projection,
+  streaming,
+  onApprovePlan,
+  onSeek,
+  defaultMediaId,
+}: {
+  keyPrefix: string;
+  projection: TurnProjection;
+  streaming: boolean;
+  onApprovePlan?: (threadId: string, planSteps: string[]) => Promise<void>;
+  onSeek: (ms: number, mediaId?: string) => void;
+  defaultMediaId?: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="w-full space-y-3 text-sm text-ink">
+      {projection.plan && onApprovePlan ? (
+        <PlanConfirmationCard
+          plan={projection.plan}
+          onApprove={(threadId, steps) => void onApprovePlan(threadId, steps)}
+          disabled={streaming}
+        />
+      ) : null}
+
+      {projection.toolCalls.length > 0 ? (
+        <div className="space-y-1">
+          {projection.toolCalls.map((tc, idx) => (
+            <ToolCallCard
+              key={`${keyPrefix}-${tc.call_id || idx}`}
+              entry={tc}
+              turnStreaming={streaming}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {projection.inspections.map((inspection, idx) => (
+        <FrameInspectionCard
+          key={`${keyPrefix}-${inspection.media_id}-${inspection.start_ms}-${idx}`}
+          inspection={inspection}
+          onSeek={onSeek}
+        />
+      ))}
+
+      {projection.assistantText ? (
+        <div className="w-full space-y-2">
+          {streaming ? (
+            <div className="text-xs text-muted">{t("chat.streaming")}</div>
+          ) : null}
+          <div className="text-sm text-ink">
+            <MarkdownContent
+              content={projection.assistantText}
+              onSeek={onSeek}
+              defaultMediaId={defaultMediaId}
+            />
+          </div>
+        </div>
+      ) : streaming ? (
+        <div className="text-xs text-muted py-1">{t("chat.analyzing")}</div>
+      ) : null}
+
+      {projection.claimReport ? (
+        <ClaimVerificationBadge report={projection.claimReport} />
+      ) : null}
+
+      {projection.error ? (
+        <div className="flex items-start gap-2 p-3 rounded-xl bg-error-tint border border-error-border text-xs text-error">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{projection.error}</span>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function ChatPane({
@@ -68,7 +138,12 @@ export function ChatPane({
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [messages.length, liveTurn.assistantText, liveTurn.toolCalls.length, liveTurn.inspections.length]);
+  }, [
+    messages.length,
+    liveTurn.projection.assistantText,
+    liveTurn.projection.toolCalls.length,
+    liveTurn.projection.inspections.length,
+  ]);
 
   const submitMessage = async () => {
     const trimmed = input.trim();
@@ -90,13 +165,14 @@ export function ChatPane({
   };
 
   const hasLiveArtifacts =
-    liveTurn.route !== null ||
-    liveTurn.plan !== null ||
-    liveTurn.toolCalls.length > 0 ||
-    liveTurn.inspections.length > 0 ||
-    liveTurn.claimReport !== null ||
-    liveTurn.assistantText.length > 0 ||
-    liveTurn.error !== null;
+    liveTurn.streaming || hasTurnProjectionContent(liveTurn.projection);
+
+  const historicalProjections = messages.map((msg) =>
+    msg.role === "user" ? null : reduceTurnEvents(msg.events_json, msg.content),
+  );
+  const latestHistoricalRoute =
+    [...historicalProjections].reverse().find((p) => p?.route !== null)?.route ?? null;
+  const activeRoute = liveTurn.projection.route ?? latestHistoricalRoute;
 
   return (
     <section className="flex flex-col flex-1 bg-surface min-h-0 min-w-0 overflow-hidden">
@@ -107,9 +183,9 @@ export function ChatPane({
             {t("chat.heading")}
           </span>
         </div>
-        {liveTurn.route ? (
+        {activeRoute ? (
           <Badge variant="default" className="font-mono">
-            {liveTurn.route.track}
+            {activeRoute.track}
           </Badge>
         ) : null}
       </div>
@@ -129,7 +205,7 @@ export function ChatPane({
           </div>
         ) : null}
 
-        {messages.map((msg) =>
+        {messages.map((msg, idx) =>
           msg.role === "user" ? (
             <div key={msg.id} className="flex flex-col items-end gap-1">
               {msg.selected_range ? (
@@ -146,74 +222,26 @@ export function ChatPane({
               </div>
             </div>
           ) : (
-            <div key={msg.id} className="w-full text-sm text-ink">
-              <MarkdownContent
-                content={msg.content}
-                onSeek={onSeek}
-                defaultMediaId={msg.selected_range?.media_id ?? activeMediaId ?? undefined}
-              />
-            </div>
+            <TurnTraceView
+              key={msg.id}
+              keyPrefix={msg.id}
+              projection={historicalProjections[idx]!}
+              streaming={false}
+              onSeek={onSeek}
+              defaultMediaId={msg.selected_range?.media_id ?? activeMediaId ?? undefined}
+            />
           ),
         )}
 
         {hasLiveArtifacts ? (
-          <div className="space-y-4">
-            {liveTurn.plan ? (
-              <PlanConfirmationCard
-                plan={liveTurn.plan}
-                onApprove={(threadId, steps) => void onApprovePlan(threadId, steps)}
-                disabled={liveTurn.streaming}
-              />
-            ) : null}
-
-            {liveTurn.toolCalls.length > 0 ? (
-              <div className="space-y-1">
-                {liveTurn.toolCalls.map((tc) => (
-                  <ToolCallCard
-                    key={tc.call_id}
-                    entry={tc}
-                    turnStreaming={liveTurn.streaming}
-                  />
-                ))}
-              </div>
-            ) : null}
-
-            {liveTurn.inspections.map((inspection, idx) => (
-              <FrameInspectionCard
-                key={`${inspection.media_id}-${inspection.start_ms}-${idx}`}
-                inspection={inspection}
-                onSeek={onSeek}
-              />
-            ))}
-
-            {liveTurn.assistantText ? (
-              <div className="w-full space-y-2">
-                {liveTurn.streaming ? (
-                  <div className="text-xs text-muted">{t("chat.streaming")}</div>
-                ) : null}
-                <div className="text-sm text-ink">
-                  <MarkdownContent
-                    content={liveTurn.assistantText}
-                    onSeek={onSeek}
-                    defaultMediaId={activeMediaId ?? undefined}
-                  />
-                </div>
-              </div>
-            ) : liveTurn.streaming ? (
-              <div className="text-xs text-muted py-1">{t("chat.analyzing")}</div>
-            ) : null}
-
-            {liveTurn.claimReport ? (
-              <ClaimVerificationBadge report={liveTurn.claimReport} />
-            ) : null}
-
-            {liveTurn.error ? (
-              <div className="flex items-start gap-2 p-3 rounded-xl bg-error-tint border border-error-border text-xs text-error">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{liveTurn.error}</span>
-              </div>
-            ) : null}
-          </div>
+          <TurnTraceView
+            keyPrefix="live"
+            projection={liveTurn.projection}
+            streaming={liveTurn.streaming}
+            onApprovePlan={onApprovePlan}
+            onSeek={onSeek}
+            defaultMediaId={activeMediaId ?? undefined}
+          />
         ) : null}
         </div>
       </div>

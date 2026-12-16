@@ -1,19 +1,37 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { ArrowLeftRight, Pause, Play, Video, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  Video,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { desktopBridge } from "@/lib/bridge";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { cn, formatMs } from "@/lib/utils";
 import type { IngestStatus, MediaAsset } from "@/types/pacific";
 
+export interface VideoPlaybackSnapshot {
+  currentMs: number;
+  isPlaying: boolean;
+}
+
 export interface VideoPlayerHandle {
   seekTo: (ms: number) => void;
+  getPlaybackState: () => VideoPlaybackSnapshot;
 }
 
 export interface VideoPlayerProps {
   media: MediaAsset | null;
   onTimeUpdateMs: (ms: number) => void;
   onOpenMediaTab?: () => void;
+  expanded?: boolean;
+  onToggleExpand?: () => void;
+  initialPlayback?: VideoPlaybackSnapshot | null;
 }
 
 const STATUS_STYLE: Record<
@@ -47,12 +65,23 @@ const STATUS_STYLE: Record<
 };
 
 export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
-  function VideoPlayer({ media, onTimeUpdateMs, onOpenMediaTab }, ref) {
+  function VideoPlayer(
+    {
+      media,
+      onTimeUpdateMs,
+      onOpenMediaTab,
+      expanded = false,
+      onToggleExpand,
+      initialPlayback = null,
+    },
+    ref,
+  ) {
     const { t } = useI18n();
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const pendingSeekMsRef = useRef<number | null>(null);
+    const pendingPlaybackRef = useRef<VideoPlaybackSnapshot | null>(initialPlayback);
     const [streamUrl, setStreamUrl] = useState<string>("");
-    const [currentMs, setCurrentMs] = useState(0);
+    const [currentMs, setCurrentMs] = useState(initialPlayback?.currentMs ?? 0);
     const [durationMs, setDurationMs] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
@@ -69,7 +98,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
           return;
         }
         setDurationMs(media.duration_ms || 0);
-        setCurrentMs(0);
+        if (!pendingPlaybackRef.current) {
+          setCurrentMs(0);
+        }
         if (desktopBridge.isDesktop && media.source_type === "local_file" && media.source_uri) {
           try {
             const localUrl = await desktopBridge.getLocalMediaUrl(media.source_uri);
@@ -105,6 +136,16 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         } else {
           pendingSeekMsRef.current = ms;
         }
+      },
+      getPlaybackState() {
+        const el = videoRef.current;
+        if (!el) {
+          return { currentMs, isPlaying };
+        }
+        return {
+          currentMs: Math.round(el.currentTime * 1000),
+          isPlaying: !el.paused && !el.ended,
+        };
       },
     }));
 
@@ -143,9 +184,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       : null;
 
     return (
-      <div className="space-y-2.5">
+      <div className={cn("space-y-2.5", expanded ? "flex flex-col flex-1 min-h-0" : "")}>
         {/* Compact Video Header Row */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 shrink-0">
           <h2 className="text-[13px] font-semibold text-ink truncate">
             {media ? media.title : t("player.noVideoSelected")}
           </h2>
@@ -178,13 +219,28 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
 
         {/* 16:9 Widescreen Video Player Frame */}
         {!media ? (
-          <div className="aspect-video w-full rounded-lg bg-panel border border-border flex flex-col items-center justify-center gap-1.5 text-muted">
+          <div
+            className={cn(
+              "w-full rounded-lg bg-panel border border-border flex flex-col items-center justify-center gap-1.5 text-muted",
+              expanded ? "flex-1 min-h-[120px]" : "aspect-video",
+            )}
+          >
             <Video className="w-5 h-5" />
             <span className="text-xs">{t("player.selectVideo")}</span>
           </div>
         ) : (
-          <div className="rounded-lg overflow-hidden border border-border bg-[#0B0D11]">
-            <div className="aspect-video w-full relative bg-[#0B0D11]">
+          <div
+            className={cn(
+              "rounded-lg overflow-hidden border border-border bg-[#0B0D11]",
+              expanded ? "flex flex-col flex-1 min-h-0" : "",
+            )}
+          >
+            <div
+              className={cn(
+                "w-full relative bg-[#0B0D11]",
+                expanded ? "flex-1 min-h-[120px]" : "aspect-video",
+              )}
+            >
               {streamUrl ? (
                 <video
                   ref={videoRef}
@@ -206,6 +262,16 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
                       pendingSeekMsRef.current = null;
                       el.currentTime = Math.max(0, target / 1000);
                       void el.play().catch(() => {});
+                    } else if (pendingPlaybackRef.current) {
+                      const snap = pendingPlaybackRef.current;
+                      pendingPlaybackRef.current = null;
+                      if (snap.currentMs > 0) {
+                        el.currentTime = Math.max(0, snap.currentMs / 1000);
+                        setCurrentMs(snap.currentMs);
+                      }
+                      if (snap.isPlaying) {
+                        void el.play().catch(() => {});
+                      }
                     }
                   }}
                   onTimeUpdate={(e) => {
@@ -218,7 +284,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
             </div>
 
             {/* Crisp Stitch-inspired Bottom Playback Bar */}
-            <div className="bg-surface border-t border-border px-2.5 py-1.5 flex items-center gap-2.5">
+            <div className="bg-surface border-t border-border px-2.5 py-1.5 flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={togglePlay}
@@ -273,6 +339,25 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
               <span className="font-mono text-xs text-ink tabular-nums shrink-0">
                 {formatMs(currentMs)} / {formatMs(totalMs)}
               </span>
+
+              {onToggleExpand ? (
+                <button
+                  type="button"
+                  onClick={onToggleExpand}
+                  title={expanded ? t("player.collapseVideo") : t("player.expandVideo")}
+                  aria-label={expanded ? t("player.collapseVideo") : t("player.expandVideo")}
+                  className={cn(
+                    "items-center justify-center p-1 rounded hover:bg-panel text-muted hover:text-accent transition-colors cursor-pointer shrink-0",
+                    expanded ? "inline-flex" : "hidden lg:inline-flex",
+                  )}
+                >
+                  {expanded ? (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              ) : null}
             </div>
           </div>
         )}

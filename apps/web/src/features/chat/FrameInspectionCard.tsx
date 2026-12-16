@@ -1,4 +1,6 @@
-import { Eye } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronRight, Eye } from "lucide-react";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { formatMs, resolveApiUrl } from "@/lib/utils";
@@ -11,6 +13,8 @@ export interface FrameInspectionCardProps {
 
 export function FrameInspectionCard({ inspection, onSeek }: FrameInspectionCardProps) {
   const { t } = useI18n();
+  const [showObservation, setShowObservation] = useState(false);
+
   return (
     <div className="bg-surface border border-border rounded-lg p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -54,9 +58,35 @@ export function FrameInspectionCard({ inspection, onSeek }: FrameInspectionCardP
       ) : null}
 
       {inspection.observation ? (
-        <p className="text-[13px] text-ink leading-relaxed bg-canvas border border-border rounded-md p-2.5">
-          {inspection.observation}
-        </p>
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={() => setShowObservation((prev) => !prev)}
+            aria-expanded={showObservation}
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink transition-colors cursor-pointer"
+          >
+            {showObservation ? (
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {showObservation
+                ? t("chat.frame.hideObservation")
+                : t("chat.frame.showObservation")}
+            </span>
+          </button>
+
+          {showObservation ? (
+            <div className="bg-canvas border border-border rounded-md p-3 text-[13px] text-ink">
+              <MarkdownContent
+                content={inspection.observation}
+                onSeek={onSeek}
+                defaultMediaId={inspection.media_id}
+              />
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

@@ -89,7 +89,7 @@ export function MediaImportFooter({
   };
 
   return (
-    <div className="px-3 py-2 border-t border-border bg-canvas shrink-0 space-y-1.5">
+    <div className="px-3 pt-2 pb-3 bg-surface shrink-0 space-y-1.5">
       {error && !localDialogOpen && !urlDialogOpen ? (
         <p className="text-xs text-error">{error}</p>
       ) : null}
@@ -99,7 +99,7 @@ export function MediaImportFooter({
           type="button"
           onClick={() => void handleImportLocalClick()}
           disabled={disabled || submitting}
-          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border border-border bg-surface hover:bg-panel text-xs font-medium text-ink transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg border border-border bg-panel/60 hover:bg-panel text-xs font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
         >
           <FolderOpen className="w-3.5 h-3.5 text-muted" />
           <span>{t("media.importLocal")}</span>
@@ -112,7 +112,7 @@ export function MediaImportFooter({
             setUrlDialogOpen(true);
           }}
           disabled={disabled || submitting}
-          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border border-border bg-surface hover:bg-panel text-xs font-medium text-ink transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg border border-border bg-panel/60 hover:bg-panel text-xs font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
         >
           <Link2 className="w-3.5 h-3.5 text-muted" />
           <span>{t("media.importUrl")}</span>

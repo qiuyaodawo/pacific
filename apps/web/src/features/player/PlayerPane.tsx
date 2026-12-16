@@ -5,7 +5,11 @@ import { MediaImportFooter } from "@/features/player/MediaImportFooter";
 import { MediaList } from "@/features/player/MediaList";
 import { RangeSelectorStrip } from "@/features/player/RangeSelectorStrip";
 import { SkillLauncher } from "@/features/player/SkillLauncher";
-import { VideoPlayer, type VideoPlayerHandle } from "@/features/player/VideoPlayer";
+import {
+  VideoPlayer,
+  type VideoPlaybackSnapshot,
+  type VideoPlayerHandle,
+} from "@/features/player/VideoPlayer";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type {
@@ -36,6 +40,13 @@ export interface PlayerPaneProps {
   onRunSkill: (skill: SkillManifest) => void;
   onReloadSkills: () => void;
   disabled?: boolean;
+  videoExpanded?: boolean;
+  onToggleVideoExpand?: () => void;
+  initialPlayback?: VideoPlaybackSnapshot | null;
+  rangeStartMs?: number;
+  rangeEndMs?: number;
+  onChangeRangeStartMs?: (ms: number) => void;
+  onChangeRangeEndMs?: (ms: number) => void;
 }
 
 export const PlayerPane = forwardRef<VideoPlayerHandle, PlayerPaneProps>(
@@ -58,21 +69,37 @@ export const PlayerPane = forwardRef<VideoPlayerHandle, PlayerPaneProps>(
       onRunSkill,
       onReloadSkills,
       disabled = false,
+      videoExpanded = false,
+      onToggleVideoExpand,
+      initialPlayback = null,
+      rangeStartMs,
+      rangeEndMs,
+      onChangeRangeStartMs,
+      onChangeRangeEndMs,
     },
     ref,
   ) {
     const { t } = useI18n();
     const [activeTab, setActiveTab] = useState<LeftTab>("chapters");
-    const [startMs, setStartMs] = useState(0);
-    const [endMs, setEndMs] = useState(30000);
+    const [internalStartMs, setInternalStartMs] = useState(0);
+    const [internalEndMs, setInternalEndMs] = useState(30000);
+
+    const startMs = rangeStartMs ?? internalStartMs;
+    const endMs = rangeEndMs ?? internalEndMs;
+    const setStartMs = onChangeRangeStartMs ?? setInternalStartMs;
+    const setEndMs = onChangeRangeEndMs ?? setInternalEndMs;
 
     const mediaId = activeMedia?.id ?? null;
     const durationMs = activeMedia?.duration_ms ?? 0;
 
     useEffect(() => {
-      setStartMs(0);
-      setEndMs(durationMs > 0 ? Math.min(durationMs, 30000) : 30000);
-    }, [mediaId, durationMs]);
+      if (rangeStartMs === undefined) {
+        setInternalStartMs(0);
+      }
+      if (rangeEndMs === undefined) {
+        setInternalEndMs(durationMs > 0 ? Math.min(durationMs, 30000) : 30000);
+      }
+    }, [mediaId, durationMs, rangeStartMs, rangeEndMs]);
 
     // Auto-switch to Media tab if workspace has no active video yet
     useEffect(() => {
@@ -96,26 +123,31 @@ export const PlayerPane = forwardRef<VideoPlayerHandle, PlayerPaneProps>(
 
     return (
       <aside className="flex flex-col flex-1 min-h-0 bg-surface border-r border-border overflow-hidden">
-        {/* Top Pinned Video Player Stage */}
-        <div className="p-3 border-b border-border shrink-0 space-y-2.5">
-          <VideoPlayer
-            ref={ref}
-            media={activeMedia}
-            onTimeUpdateMs={onTimeUpdateMs}
-            onOpenMediaTab={() => setActiveTab("media")}
-          />
+        {/* Top Pinned Video Player Stage (docked in sidebar unless expanded to center) */}
+        {!videoExpanded ? (
+          <div className="p-3 border-b border-border shrink-0 space-y-2.5">
+            <VideoPlayer
+              ref={ref}
+              media={activeMedia}
+              onTimeUpdateMs={onTimeUpdateMs}
+              onOpenMediaTab={() => setActiveTab("media")}
+              expanded={false}
+              onToggleExpand={onToggleVideoExpand}
+              initialPlayback={initialPlayback}
+            />
 
-          <RangeSelectorStrip
-            mediaId={mediaId}
-            maxMs={maxMs}
-            currentTimeMs={currentTimeMs}
-            startMs={startMs}
-            endMs={endMs}
-            onChangeStartMs={setStartMs}
-            onChangeEndMs={setEndMs}
-            onAttachRange={onAttachRange}
-          />
-        </div>
+            <RangeSelectorStrip
+              mediaId={mediaId}
+              maxMs={maxMs}
+              currentTimeMs={currentTimeMs}
+              startMs={startMs}
+              endMs={endMs}
+              onChangeStartMs={setStartMs}
+              onChangeEndMs={setEndMs}
+              onAttachRange={onAttachRange}
+            />
+          </div>
+        ) : null}
 
         {/* Segmented Navigation Tabs */}
         <div

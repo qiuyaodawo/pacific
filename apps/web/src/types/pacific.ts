@@ -124,6 +124,10 @@ export interface ChatMessageRecord {
   content: string;
   skill_id?: string | null;
   selected_range?: SelectedRange | null;
+  events_json?: Array<{
+    event_type?: string;
+    payload?: Record<string, unknown>;
+  }>;
   created_at?: string | null;
 }
 

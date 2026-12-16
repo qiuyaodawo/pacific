@@ -53,3 +53,5 @@ A calm, high-clarity research studio workbench for multi-modal video analysis. B
 - No pure black (`#000000`)
 - No purple/blue AI neon gradients or outer glow shadows
 - No fabricated metrics or fake uptime/latency cards
+- No boxed-off bottom dock strips (`border-t` trays) solely to hold action buttons or chat inputs — composers and bottom controls should emerge cleanly as floating elevated surfaces from a single continuous pane background
+- No boxed cards or redundant speaker-name headers around assistant chat replies — render assistant responses as borderless editorial flow directly on the surface, using soft fit-content bubbles only for user messages
