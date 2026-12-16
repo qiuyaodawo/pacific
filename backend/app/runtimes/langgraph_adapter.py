@@ -367,6 +367,14 @@ class LangGraphAdapter:
                     },
                 },
                 {
+                    "event_type": "tool_result",
+                    "payload": {
+                        "call_id": cid,
+                        "tool": "artifact_write_or_patch",
+                        "summary": f"Saved {renderer_type} artifact v{int(artifact.get('version', 1))} ({artifact['id']})",
+                    },
+                },
+                {
                     "event_type": "artifact_patch",
                     "payload": {
                         "artifact_id": str(artifact["id"]),
