@@ -51,10 +51,28 @@ function Ensure-PacificEnv {
 function Prepare-PacificDatabase {
     param(
         [Parameter(Mandatory = $true)][string]$RootDir,
-        [Parameter(Mandatory = $true)][ValidateSet("postgres", "sqlite")][string]$DbMode
+        [Parameter(Mandatory = $true)][ValidateSet("auto", "postgres", "sqlite")][string]$DbMode
     )
 
     $backendDir = Join-Path $RootDir "backend"
+
+    if ($DbMode -eq "auto") {
+        $dockerCmdAuto = Get-Command docker -ErrorAction SilentlyContinue
+        $dockerRunning = $false
+        if ($dockerCmdAuto) {
+            $prevPrefAuto = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            $null = & docker info --format '{{.ServerVersion}}' 2>&1
+            $dockerRunning = ($LASTEXITCODE -eq 0)
+            $ErrorActionPreference = $prevPrefAuto
+        }
+        if ($dockerRunning) {
+            $DbMode = "postgres"
+        } else {
+            Write-Host "[Pacific] Docker Desktop is not running; automatically falling back to local SQLite (.pacific_data/pacific.db)." -ForegroundColor Yellow
+            $DbMode = "sqlite"
+        }
+    }
 
     if ($DbMode -eq "sqlite") {
         $dataDir = Join-Path $RootDir ".pacific_data"
@@ -261,8 +279,12 @@ function Start-PacificVite {
     $outLog = Join-Path $logDir "vite.out.log"
     $errLog = Join-Path $logDir "vite.err.log"
 
+    $pnpmExe = (Get-Command pnpm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (-not $pnpmExe) {
+        $pnpmExe = "pnpm"
+    }
     Write-Host "[Pacific] Starting Vite dev server on $webUrl..." -ForegroundColor Cyan
-    $proc = Start-Process -FilePath "pnpm" `
+    $proc = Start-Process -FilePath $pnpmExe `
         -ArgumentList @("dev", "--host", "localhost", "--port", "$Port", "--strictPort") `
         -WorkingDirectory $webDir `
         -RedirectStandardOutput $outLog `

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("postgres", "sqlite")][string]$DbMode = "postgres",
+    [ValidateSet("auto", "postgres", "sqlite")][string]$DbMode = "auto",
     [ValidateSet("google_genai", "demo")][string]$Provider = "google_genai",
     [int]$BackendPort = 8000,
     [int]$WebPort = 5173,
