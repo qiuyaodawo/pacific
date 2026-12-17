@@ -157,6 +157,7 @@ class RuntimeRequest(BaseModel):
     skill_id: str | None = None
     selected_range: SelectedRange | None = None
     retriever_strategy: str = "pg_hierarchical_hybrid"
+    model: str | None = None
     hitl_confirm: bool = False
     budget: RuntimeBudget = Field(default_factory=RuntimeBudget)
 

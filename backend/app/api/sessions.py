@@ -25,6 +25,7 @@ class TurnBody(BaseModel):
     selected_range: SelectedRange | None = None
     runtime_adapter: str | None = None
     retriever_strategy: str | None = None
+    model: str | None = None
     hitl_confirm: bool = False
 
 
@@ -109,6 +110,7 @@ async def run_turn(
         skill_id=body.skill_id,
         selected_range=body.selected_range,
         retriever_strategy=retriever_key,
+        model=body.model,
         hitl_confirm=body.hitl_confirm,
     )
 

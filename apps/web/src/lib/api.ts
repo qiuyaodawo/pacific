@@ -63,6 +63,7 @@ export interface StreamTurnParams {
   selected_range?: SelectedRange | null;
   runtime_adapter?: string | null;
   retriever_strategy?: string | null;
+  model?: string | null;
   hitl_confirm?: boolean;
 }
 

@@ -68,11 +68,19 @@ export interface SkillManifest {
   exporters: string[];
 }
 
+export interface RuntimeModelOption {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 export interface RuntimeInfo {
   id: string;
   name: string;
   available: boolean;
   reason: string | null;
+  models?: RuntimeModelOption[];
+  default_model?: string | null;
 }
 
 export interface RetrieverInfo {

@@ -35,6 +35,7 @@ import type {
 } from "@/types/pacific";
 
 const RUNTIME_STORAGE_KEY = "pacific.runtime";
+const CODEX_MODEL_STORAGE_KEY = "pacific.codexModel";
 const RETRIEVER_STORAGE_KEY = "pacific.retriever";
 const CANVAS_WIDTH_STORAGE_KEY = "pacific.canvasWidth";
 const VIDEO_EXPANDED_STORAGE_KEY = "pacific.videoExpanded";
@@ -119,6 +120,9 @@ export function App() {
   const [selectedRuntime, setSelectedRuntimeState] = useState(() =>
     readStoredString(RUNTIME_STORAGE_KEY, "native_python"),
   );
+  const [selectedCodexModel, setSelectedCodexModelState] = useState(() =>
+    readStoredString(CODEX_MODEL_STORAGE_KEY, ""),
+  );
   const [retrievers, setRetrievers] = useState<RetrieverInfo[]>([
     {
       id: "pg_hierarchical_hybrid",
@@ -134,6 +138,15 @@ export function App() {
     setSelectedRuntimeState(runtimeId);
     try {
       window.localStorage.setItem(RUNTIME_STORAGE_KEY, runtimeId);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const setSelectedCodexModel = useCallback((modelId: string) => {
+    setSelectedCodexModelState(modelId);
+    try {
+      window.localStorage.setItem(CODEX_MODEL_STORAGE_KEY, modelId);
     } catch {
       // Ignore storage access errors
     }
@@ -572,6 +585,10 @@ export function App() {
           selected_range: selectedRange,
           runtime_adapter: selectedRuntime,
           retriever_strategy: selectedRetriever,
+          model:
+            selectedRuntime === "codex_sdk" && selectedCodexModel
+              ? selectedCodexModel
+              : null,
           hitl_confirm: false,
         },
         (evt) => handleAgentEvent(evt, sessionId),
@@ -647,6 +664,25 @@ export function App() {
   };
 
   const activeMedia = mediaAssets.find((m) => m.id === activeMediaId) ?? null;
+  const activeRuntimeInfo = runtimes.find((rt) => rt.id === selectedRuntime) ?? null;
+  const activeRuntimeModels = activeRuntimeInfo?.models ?? [];
+
+  useEffect(() => {
+    if (
+      selectedRuntime === "codex_sdk" &&
+      !selectedCodexModel &&
+      activeRuntimeInfo?.default_model &&
+      activeRuntimeModels.some((m) => m.id === activeRuntimeInfo.default_model)
+    ) {
+      setSelectedCodexModel(activeRuntimeInfo.default_model);
+    }
+  }, [
+    selectedRuntime,
+    selectedCodexModel,
+    activeRuntimeInfo,
+    activeRuntimeModels,
+    setSelectedCodexModel,
+  ]);
   const activeMediaDurationMs = activeMedia?.duration_ms ?? 0;
 
   useEffect(() => {
@@ -830,6 +866,9 @@ export function App() {
             onSeek={handleSeek}
             activeMediaId={activeMediaId}
             disabled={!activeWorkspaceId}
+            runtimeModels={activeRuntimeModels}
+            selectedModel={selectedCodexModel}
+            onSelectModel={setSelectedCodexModel}
           />
         </div>
 

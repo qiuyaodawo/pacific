@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { AlertCircle, ArrowUp, Sparkles, Square, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Cpu, Sparkles, Square, X } from "lucide-react";
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { Badge } from "@/components/ui/badge";
 import { CitationText } from "@/features/chat/CitationText";
@@ -17,6 +17,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatMs } from "@/lib/utils";
 import type {
   ChatMessageRecord,
+  RuntimeModelOption,
   SelectedRange,
   SkillManifest,
 } from "@/types/pacific";
@@ -36,6 +37,9 @@ export interface ChatPaneProps {
   onSeek: (ms: number, mediaId?: string) => void;
   activeMediaId: string | null;
   disabled?: boolean;
+  runtimeModels?: RuntimeModelOption[];
+  selectedModel?: string;
+  onSelectModel?: (modelId: string) => void;
 }
 
 function TurnTraceView({
@@ -128,6 +132,9 @@ export function ChatPane({
   onSeek,
   activeMediaId,
   disabled = false,
+  runtimeModels = [],
+  selectedModel = "",
+  onSelectModel,
 }: ChatPaneProps) {
   const { t } = useI18n();
   const [input, setInput] = useState("");
@@ -295,7 +302,29 @@ export function ChatPane({
             className="w-full resize-none bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-50 leading-relaxed"
           />
 
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {runtimeModels.length > 0 && onSelectModel ? (
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-canvas border border-border hover:border-accent/60 transition-colors text-xs text-muted max-w-[220px]">
+                  <Cpu className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <select
+                    aria-label={t("chat.model.label")}
+                    value={selectedModel}
+                    disabled={disabled || liveTurn.streaming}
+                    onChange={(e) => onSelectModel(e.target.value)}
+                    className="bg-transparent text-xs font-mono text-ink focus:outline-none cursor-pointer truncate pr-1 disabled:opacity-50"
+                  >
+                    <option value="">{t("chat.model.default")}</option>
+                    {runtimeModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+
             {liveTurn.streaming ? (
               <button
                 type="button"

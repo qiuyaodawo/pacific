@@ -165,6 +165,8 @@ const translations = {
       "Ask about this video, compare concepts, or run a skill...",
     "chat.stop": "Stop",
     "chat.send": "Send",
+    "chat.model.label": "Model",
+    "chat.model.default": "Codex Default",
     "chat.streamFailed": "Stream failed",
     "chat.resumeFailed": "Resume failed",
 
@@ -359,6 +361,8 @@ const translations = {
     "chat.inputPlaceholder": "针对当前视频提问、对比概念或运行技能...",
     "chat.stop": "停止",
     "chat.send": "发送",
+    "chat.model.label": "模型",
+    "chat.model.default": "Codex 默认",
     "chat.streamFailed": "流式响应失败",
     "chat.resumeFailed": "恢复执行失败",
 
