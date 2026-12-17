@@ -430,7 +430,7 @@ class SQLAlchemyTimelineRepository:
         self,
         workspace_id: UUID,
         title: str | None = None,
-        runtime_adapter: str = "langgraph",
+        runtime_adapter: str = "native_python",
         retriever_strategy: str = "pg_hierarchical_hybrid",
         session_id: UUID | None = None,
     ) -> dict[str, Any]:

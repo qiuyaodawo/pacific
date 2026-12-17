@@ -15,7 +15,7 @@ router = APIRouter(tags=["sessions"])
 
 class CreateSessionBody(BaseModel):
     title: str | None = None
-    runtime_adapter: str = "langgraph"
+    runtime_adapter: str = "native_python"
     retriever_strategy: str = "pg_hierarchical_hybrid"
 
 
@@ -76,7 +76,7 @@ async def run_turn(
         raise HTTPException(status_code=404, detail="Session not found")
 
     workspace_id = UUID(str(session_detail["workspace_id"]))
-    runtime_key = body.runtime_adapter or session_detail["runtime_adapter"] or "langgraph"
+    runtime_key = body.runtime_adapter or session_detail["runtime_adapter"] or "native_python"
     retriever_key = (
         body.retriever_strategy or session_detail["retriever_strategy"] or "pg_hierarchical_hybrid"
     )
@@ -146,7 +146,7 @@ async def resume_turn(
     if session_detail is None:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    runtime_key = session_detail["runtime_adapter"] or "langgraph"
+    runtime_key = session_detail["runtime_adapter"] or "native_python"
     adapter = container.runtimes.get(runtime_key)
 
     async def event_stream():

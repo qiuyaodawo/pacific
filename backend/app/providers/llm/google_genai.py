@@ -8,11 +8,13 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
+from uuid import uuid4
 
 from google import genai
 from google.genai import errors, types
 
 from app.core.config import get_settings
+from app.domain.models import ToolCallRequest, ToolSpec, ToolTurnResponse
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -125,6 +127,127 @@ class GoogleGenAIModelProvider:
                 config=config,
             )
             return resp.text or ""
+
+        return await self._call_with_retry(_run)
+
+    async def generate_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec],
+        system_prompt: str | None = None,
+        temperature: float = 0.2,
+    ) -> ToolTurnResponse:
+        client = self._get_client()
+
+        declarations = [
+            types.FunctionDeclaration(
+                name=t.name,
+                description=t.description,
+                parameters_json_schema=t.parameters,
+            )
+            for t in tools
+        ]
+        gemini_tools = [types.Tool(function_declarations=declarations)] if declarations else None
+
+        contents: list[types.Content] = []
+        for msg in messages:
+            role = str(msg.get("role", "user"))
+            if role == "assistant":
+                raw_content = msg.get("provider_meta")
+                if isinstance(raw_content, types.Content):
+                    contents.append(raw_content)
+                    continue
+                parts: list[types.Part] = []
+                text = str(msg.get("text") or msg.get("content") or "")
+                if text:
+                    parts.append(types.Part.from_text(text=text))
+                for tc in msg.get("tool_calls") or []:
+                    if isinstance(tc, ToolCallRequest):
+                        parts.append(
+                            types.Part.from_function_call(name=tc.name, args=dict(tc.arguments))
+                        )
+                    elif isinstance(tc, dict):
+                        parts.append(
+                            types.Part.from_function_call(
+                                name=str(tc.get("name", "")),
+                                args=dict(tc.get("arguments") or {}),
+                            )
+                        )
+                if parts:
+                    contents.append(types.Content(role="model", parts=parts))
+            elif role == "tool":
+                tool_results = msg.get("tool_results")
+                if isinstance(tool_results, list) and tool_results:
+                    parts = [
+                        types.Part.from_function_response(
+                            name=str(tr.get("name", "")),
+                            response=tr.get("response")
+                            if isinstance(tr.get("response"), dict)
+                            else {"result": tr.get("response")},
+                        )
+                        for tr in tool_results
+                    ]
+                    contents.append(types.Content(role="user", parts=parts))
+                else:
+                    name = str(msg.get("name", "tool"))
+                    resp_val = msg.get("response")
+                    resp_dict = resp_val if isinstance(resp_val, dict) else {"result": resp_val}
+                    contents.append(
+                        types.Content(
+                            role="user",
+                            parts=[
+                                types.Part.from_function_response(name=name, response=resp_dict)
+                            ],
+                        )
+                    )
+            else:
+                text = str(msg.get("text") or msg.get("content") or "")
+                contents.append(
+                    types.Content(role="user", parts=[types.Part.from_text(text=text)])
+                )
+
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            temperature=temperature,
+            tools=gemini_tools,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        )
+
+        def _run() -> ToolTurnResponse:
+            resp = client.models.generate_content(
+                model=self.llm_model,
+                contents=contents,
+                config=config,
+            )
+            candidates = getattr(resp, "candidates", None) or []
+            raw_model_content = candidates[0].content if candidates else None
+            text_chunks: list[str] = []
+            calls: list[ToolCallRequest] = []
+            if raw_model_content and getattr(raw_model_content, "parts", None):
+                for part in raw_model_content.parts:
+                    if getattr(part, "thought", False):
+                        continue
+                    fc = getattr(part, "function_call", None)
+                    if fc is not None and getattr(fc, "name", None):
+                        raw_args = getattr(fc, "args", None) or {}
+                        args_dict = dict(raw_args) if isinstance(raw_args, dict) else {}
+                        call_id = str(getattr(fc, "id", None) or f"call-{uuid4().hex[:8]}")
+                        calls.append(
+                            ToolCallRequest(
+                                call_id=call_id,
+                                name=str(fc.name),
+                                arguments=args_dict,
+                            )
+                        )
+                    elif getattr(part, "text", None):
+                        text_chunks.append(str(part.text))
+            elif getattr(resp, "text", None):
+                text_chunks.append(str(resp.text))
+            return ToolTurnResponse(
+                text="".join(text_chunks).strip(),
+                tool_calls=calls,
+                provider_meta=raw_model_content,
+            )
 
         return await self._call_with_retry(_run)
 

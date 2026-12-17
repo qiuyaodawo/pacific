@@ -277,7 +277,7 @@ class ChatSessionORM(Base):
         Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
     )
     title: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    runtime_adapter: Mapped[str] = mapped_column(String(64), default="langgraph", nullable=False)
+    runtime_adapter: Mapped[str] = mapped_column(String(64), default="native_python", nullable=False)
     retriever_strategy: Mapped[str] = mapped_column(
         String(64), default="pg_hierarchical_hybrid", nullable=False
     )

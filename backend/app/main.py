@@ -38,6 +38,7 @@ from app.providers.storage.local_fs import LocalFSStorageProvider
 from app.runtimes.claude_sdk_adapter import ClaudeSDKAdapter
 from app.runtimes.codex_sdk_adapter import CodexSDKAdapter
 from app.runtimes.langgraph_adapter import LangGraphAdapter
+from app.runtimes.native_python_adapter import NativeRuntimeAdapter
 from app.runtimes.vercel_bridge import VercelAIBridgeAdapter
 from app.skills.exporters import JsonExporter, MarkdownWithFramesExporter, ObsidianNoteExporter
 from app.skills.registry import SkillRegistry
@@ -120,6 +121,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
 
         runtimes: PluginRegistry[AgentRuntimeAdapter] = PluginRegistry()
         for rt in (
+            NativeRuntimeAdapter(toolbox=toolbox, model_provider=model_provider),
             LangGraphAdapter(toolbox=toolbox, model_provider=model_provider),
             ClaudeSDKAdapter(toolbox=toolbox),
             CodexSDKAdapter(toolbox=toolbox),

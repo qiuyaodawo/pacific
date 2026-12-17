@@ -5,8 +5,11 @@ import math
 import re
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from PIL import Image
+
+from app.domain.models import ToolCallRequest, ToolSpec, ToolTurnResponse
 
 
 def _trigram_hash_vector(text: str, dim: int = 768) -> list[float]:
@@ -52,6 +55,52 @@ class DemoModelProvider:
         if system_prompt:
             return f"[Demo grounded response] Based on the provided context: {snippet}"
         return f"[Demo grounded response] {snippet}"
+
+    async def generate_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec],
+        system_prompt: str | None = None,
+        temperature: float = 0.2,
+    ) -> ToolTurnResponse:
+        """Deterministic two-step tool calling for offline tests and demo mode."""
+        tool_names = {t.name for t in tools}
+        has_tool_results = any(m.get("role") == "tool" for m in messages)
+        first_user = next(
+            (str(m.get("content") or m.get("text") or "") for m in messages if m.get("role") == "user"),
+            "",
+        )
+
+        if not has_tool_results and "timeline_search" in tool_names:
+            return ToolTurnResponse(
+                tool_calls=[
+                    ToolCallRequest(
+                        call_id=f"call-{uuid4().hex[:8]}",
+                        name="timeline_search",
+                        arguments={"query": first_user[:160], "top_k": 5},
+                    )
+                ]
+            )
+
+        # Collect grounded snippets from tool results for a concise deterministic answer
+        evidence_snippets: list[str] = []
+        for m in messages:
+            if m.get("role") != "tool":
+                continue
+            for tr in m.get("tool_results") or []:
+                resp = tr.get("response")
+                if isinstance(resp, dict):
+                    hits = resp.get("hits")
+                    if isinstance(hits, list):
+                        for h in hits[:2]:
+                            if isinstance(h, dict) and h.get("snippet"):
+                                evidence_snippets.append(str(h["snippet"])[:140])
+                    obs = resp.get("observation")
+                    if obs:
+                        evidence_snippets.append(str(obs)[:140])
+
+        summary = " | ".join(evidence_snippets) if evidence_snippets else first_user[:160]
+        return ToolTurnResponse(text=f"[Demo grounded response] Based on the video evidence: {summary}")
 
     async def generate_structured(
         self,

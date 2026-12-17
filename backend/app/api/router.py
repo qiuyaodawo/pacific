@@ -26,7 +26,7 @@ async def health(container: ContainerDep) -> dict:
         "status": "ok",
         "database": db_status,
         "version": "0.1.0",
-        "default_runtime": "langgraph",
+        "default_runtime": "native_python",
         "default_retriever": "pg_hierarchical_hybrid",
     }
 

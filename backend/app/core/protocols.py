@@ -13,6 +13,8 @@ from app.domain.models import (
     RetrievalQuery,
     RuntimeRequest,
     SemanticChapter,
+    ToolSpec,
+    ToolTurnResponse,
     TranscriptSegment,
     UnifiedAgentEvent,
     VisualObservation,
@@ -60,6 +62,14 @@ class ModelProvider(Protocol):
     ) -> str: ...
 
     async def embed_texts(self, texts: list[str]) -> list[list[float]]: ...
+
+    async def generate_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec],
+        system_prompt: str | None = None,
+        temperature: float = 0.2,
+    ) -> ToolTurnResponse: ...
 
 
 @runtime_checkable

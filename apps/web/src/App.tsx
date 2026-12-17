@@ -113,10 +113,11 @@ export function App() {
   const centerPaneRef = useRef<HTMLDivElement | null>(null);
 
   const [runtimes, setRuntimes] = useState<RuntimeInfo[]>([
-    { id: "langgraph", name: "LangGraph", available: true, reason: null },
+    { id: "native_python", name: "Native Python Runtime", available: true, reason: null },
+    { id: "langgraph", name: "LangGraph Dual-Track Runtime", available: true, reason: null },
   ]);
   const [selectedRuntime, setSelectedRuntimeState] = useState(() =>
-    readStoredString(RUNTIME_STORAGE_KEY, "langgraph"),
+    readStoredString(RUNTIME_STORAGE_KEY, "native_python"),
   );
   const [retrievers, setRetrievers] = useState<RetrieverInfo[]>([
     {

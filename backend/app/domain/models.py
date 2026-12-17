@@ -181,6 +181,30 @@ class UnifiedAgentEvent(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
+class ToolSpec(BaseModel):
+    """Provider-agnostic tool definition for native Function Calling loops."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolCallRequest(BaseModel):
+    """Normalized model tool-call invocation independent of vendor SDKs."""
+
+    call_id: str
+    name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolTurnResponse(BaseModel):
+    """Single model turn output: either final text, tool_calls to execute, or both."""
+
+    text: str = ""
+    tool_calls: list[ToolCallRequest] = Field(default_factory=list)
+    provider_meta: Any = Field(default=None, exclude=True)
+
+
 class BackgroundJob(BaseModel):
     id: int | None = None
     job_type: Literal["ingest", "reindex", "export"]
