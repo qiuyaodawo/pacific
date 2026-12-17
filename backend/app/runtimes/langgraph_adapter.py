@@ -38,6 +38,43 @@ def _has_visual_cue(message: str) -> bool:
     return any(cue in lower for cue in _VISUAL_CUES)
 
 
+def _format_ms(ms: int) -> str:
+    total_sec = max(0, int(ms) // 1000)
+    hours, rem = divmod(total_sec, 3600)
+    minutes, seconds = divmod(rem, 60)
+    if hours > 0:
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+    return f"{minutes:02d}:{seconds:02d}"
+
+
+def _format_hit_context(
+    hit: dict[str, Any],
+    segs: list[dict[str, Any]],
+    max_chars: int = 2500,
+    include_media_id: bool = False,
+) -> str:
+    h_start = int(hit.get("start_ms", 0))
+    h_end = int(hit.get("end_ms", h_start))
+    header_range = f"[{_format_ms(h_start)}-{_format_ms(h_end)}]"
+    if include_media_id:
+        header_range = f"[media={hit.get('media_id')} {h_start}-{h_end}ms / {_format_ms(h_start)}-{_format_ms(h_end)}]"
+    summary = str(hit.get("snippet") or "").strip()
+    lines: list[str] = [f"{header_range} {summary}".strip()]
+    used_chars = len(lines[0])
+    for seg in segs:
+        ts = _format_ms(int(seg.get("start_ms", h_start)))
+        content = str(seg.get("content") or "").strip()
+        if not content:
+            continue
+        line = f"  [{ts}] {content}"
+        if used_chars + len(line) > max_chars:
+            lines.append("  ...")
+            break
+        lines.append(line)
+        used_chars += len(line)
+    return "\n".join(lines)
+
+
 class DeepSkillState(TypedDict, total=False):
     session_id: str
     workspace_id: str
@@ -217,8 +254,9 @@ class LangGraphAdapter:
                 tool_calls += 1
                 if segs:
                     first = segs[0]
-                    text_block = " ".join(s["content"] for s in segs[:4])
-                    transcript_snippets.append(f"[{mid} {h_start}-{h_end}ms] {text_block}")
+                    transcript_snippets.append(
+                        _format_hit_context(hit, segs, max_chars=2500, include_media_id=True)
+                    )
                     citations.append(
                         {
                             "media_id": mid,
@@ -515,13 +553,13 @@ class LangGraphAdapter:
 
         citations: list[ClaimCitation] = []
         snippets: list[str] = []
-        for hit in hits[:3]:
+        for hit in hits[:4]:
             mid = str(hit["media_id"])
             h_start = int(hit.get("start_ms", 0))
             h_end = int(hit.get("end_ms", h_start))
             segs = await self.toolbox.timeline_read_transcript(mid, h_start, h_end)
             if segs:
-                snippets.append(" ".join(s["content"] for s in segs[:3]))
+                snippets.append(_format_hit_context(hit, segs, max_chars=2500))
                 citations.append(
                     ClaimCitation(
                         media_id=UUID(mid),
@@ -534,13 +572,17 @@ class LangGraphAdapter:
                 )
 
         prompt = (
-            f"Question: {req.user_message}\n"
-            f"Transcript context: {' | '.join(snippets) or 'None'}\n"
+            f"Question: {req.user_message}\n\n"
+            f"Grounded transcript segments (with timestamps):\n"
+            f"{chr(10).join(snippets) or 'None'}\n\n"
             f"Visual context: {vision_note or 'None'}"
         )
         answer = await self.model_provider.generate_text(
             prompt=prompt,
-            system_prompt="Answer concisely using only grounded video evidence.",
+            system_prompt=(
+                "Answer concisely in the same language as the user's question using only the "
+                "grounded video evidence above. Always cite exact timestamps in [mm:ss] or [hh:mm:ss] format."
+            ),
         )
         yield UnifiedAgentEvent(event_type="text_delta", payload={"delta": answer})
 

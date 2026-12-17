@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -80,42 +81,94 @@ class IngestPipeline:
 
         stages_completed: list[str] = list(asset.metadata.get("stages_completed", []))
         try:
-            # Stage 1: Transcript (L0)
-            segments: list[TranscriptSegment]
-            if "transcript" not in stages_completed:
-                if subtitle_path is not None and subtitle_path.exists():
-                    segments = parse_subtitle_file(subtitle_path, asset.id)
-                else:
-                    segments = await self._asr.transcribe(file_path, asset.id)
-                segments = await self._repo.save_transcript_segments(asset.id, segments)
-                stages_completed.append("transcript")
-                await self._repo.update_media_status(
-                    asset.id,
-                    "parsing",
-                    metadata={"stages_completed": stages_completed, "transcript_count": len(segments)},
-                )
-            else:
-                segments = await self._repo.get_transcript_range(
-                    asset.id, 0, max(1, probe.duration_ms)
-                )
+            # Stage 1 (Transcript L0) & Stage 2 (Keyframes) are independent — run in parallel!
+            need_transcript = "transcript" not in stages_completed
+            need_keyframes = "keyframes" not in stages_completed and probe.has_video
 
-            # Stage 2: Keyframes
-            if "keyframes" not in stages_completed and probe.has_video:
+            async def _run_transcript() -> list[TranscriptSegment]:
+                if subtitle_path is not None and subtitle_path.exists():
+                    return parse_subtitle_file(subtitle_path, asset.id)
+                return await self._asr.transcribe(file_path, asset.id)
+
+            async def _run_keyframes() -> list[Any]:
                 kf_dir = await self._storage.resolve_path(f"keyframes/{asset.id}")
-                keyframes = await extract_keyframes(
+                return await extract_keyframes(
                     media_path=file_path,
                     media_id=asset.id,
                     output_dir=kf_dir,
                     duration_ms=probe.duration_ms,
                     storage=self._storage,
                 )
-                await self._repo.save_keyframes(asset.id, keyframes)
-                stages_completed.append("keyframes")
-                await self._repo.update_media_status(
-                    asset.id,
-                    "parsing",
-                    metadata={"stages_completed": stages_completed, "keyframe_count": len(keyframes)},
+
+            segments: list[TranscriptSegment]
+            if need_transcript and need_keyframes:
+                transcript_res, keyframes_res = await asyncio.gather(
+                    _run_transcript(),
+                    _run_keyframes(),
+                    return_exceptions=True,
                 )
+                first_error: BaseException | None = None
+
+                if isinstance(keyframes_res, BaseException):
+                    first_error = keyframes_res
+                else:
+                    await self._repo.save_keyframes(asset.id, keyframes_res)
+                    stages_completed.append("keyframes")
+                    await self._repo.update_media_status(
+                        asset.id,
+                        "parsing",
+                        metadata={
+                            "stages_completed": list(stages_completed),
+                            "keyframe_count": len(keyframes_res),
+                        },
+                    )
+
+                if isinstance(transcript_res, BaseException):
+                    first_error = transcript_res
+                else:
+                    segments = await self._repo.save_transcript_segments(asset.id, transcript_res)
+                    stages_completed.append("transcript")
+                    await self._repo.update_media_status(
+                        asset.id,
+                        "parsing",
+                        metadata={
+                            "stages_completed": list(stages_completed),
+                            "transcript_count": len(segments),
+                        },
+                    )
+
+                if first_error is not None:
+                    raise first_error
+            else:
+                if need_transcript:
+                    segments = await _run_transcript()
+                    segments = await self._repo.save_transcript_segments(asset.id, segments)
+                    stages_completed.append("transcript")
+                    await self._repo.update_media_status(
+                        asset.id,
+                        "parsing",
+                        metadata={
+                            "stages_completed": list(stages_completed),
+                            "transcript_count": len(segments),
+                        },
+                    )
+                else:
+                    segments = await self._repo.get_transcript_range(
+                        asset.id, 0, max(1, probe.duration_ms)
+                    )
+
+                if need_keyframes:
+                    keyframes = await _run_keyframes()
+                    await self._repo.save_keyframes(asset.id, keyframes)
+                    stages_completed.append("keyframes")
+                    await self._repo.update_media_status(
+                        asset.id,
+                        "parsing",
+                        metadata={
+                            "stages_completed": list(stages_completed),
+                            "keyframe_count": len(keyframes),
+                        },
+                    )
 
             # Stage 3: Semantic Chapters (L1) + 768-dim Embeddings
             if "chapters" not in stages_completed:

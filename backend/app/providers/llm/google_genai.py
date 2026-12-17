@@ -47,6 +47,7 @@ class GoogleGenAIModelProvider:
         embedding_dim: int | None = None,
         max_retries: int = 3,
         base_delay: float = 1.0,
+        embed_batch_size: int = 50,
     ) -> None:
         settings = get_settings()
         resolved_key = api_key if api_key is not None else (
@@ -59,6 +60,7 @@ class GoogleGenAIModelProvider:
         self.embedding_dim = embedding_dim or settings.pacific_embedding_dim
         self.max_retries = max_retries
         self.base_delay = base_delay
+        self.embed_batch_size = max(1, embed_batch_size)
         self._client: genai.Client | None = None
 
     def _get_client(self) -> genai.Client:
@@ -187,13 +189,30 @@ class GoogleGenAIModelProvider:
             return []
         client = self._get_client()
         config = types.EmbedContentConfig(output_dimensionality=self.embedding_dim)
+        all_vectors: list[list[float]] = []
 
-        def _run() -> list[list[float]]:
-            resp = client.models.embed_content(
-                model=self.embedding_model,
-                contents=texts,
-                config=config,
-            )
-            return [list(emb.values) for emb in (resp.embeddings or [])]
+        for start in range(0, len(texts), self.embed_batch_size):
+            batch = texts[start : start + self.embed_batch_size]
+            # Wrap each string in its own types.Content so multimodal gemini-embedding-2
+            # returns one embedding per text instead of merging a plain list[str] into 1 vector.
+            content_batch = [
+                types.Content(parts=[types.Part.from_text(text=item)])
+                for item in batch
+            ]
 
-        return await self._call_with_retry(_run)
+            def _run(chunk: list[types.Content] = content_batch) -> list[list[float]]:
+                resp = client.models.embed_content(
+                    model=self.embedding_model,
+                    contents=chunk,
+                    config=config,
+                )
+                return [list(emb.values) for emb in (resp.embeddings or [])]
+
+            batch_vecs = await self._call_with_retry(_run)
+            if len(batch_vecs) != len(batch):
+                raise RuntimeError(
+                    f"Google GenAI embed_content returned {len(batch_vecs)} embeddings for {len(batch)} texts."
+                )
+            all_vectors.extend(batch_vecs)
+
+        return all_vectors
